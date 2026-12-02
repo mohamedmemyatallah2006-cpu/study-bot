@@ -99,6 +99,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <button id="send">إرسال</button>
 </div>
 <script>
+const PROXY_URL="https://script.google.com/macros/s/AKfycbyJHrAQpl2rJlagyqpzsnAZqFAsoUFMHO8W-laLMpJmtZCgKviRAPysUHa-KM1fcIRBZw/exec";
 const MODELS=["gemini-3.5-flash-lite","gemini-3.8-flash"];
 const BASE="https://generativelanguage.googleapis.com/v1beta/models/";
 const $=id=>document.getElementById(id);
@@ -108,7 +109,8 @@ SUBJ.forEach(n=>{const b=document.createElement("button");b.textContent=n;if(n==
 {const o=document.querySelector("#chips button.on");if(o)setTimeout(()=>o.scrollIntoView({inline:"center",block:"nearest"}),50);}
 
 let history=[];
-function sys(){return "انت مساعد مذاكرة لطالب في الفرقة الرابعة كلية التجارة قسم إدارة الأعمال (شعبة عربي) جامعة كفر الشيخ. المادة الحالية: "+SUBJECT+". رد بالعامية المصرية البسيطة وبأسلوب صديق بيشرح لصاحبه، مع المصطلحات الأكاديمية بالعربي (وبالإنجليزي بين قوسين لو مفيد). نظّم الإجابة في نقاط قصيرة وواضحة. لو المسألة حسابية (زي السمبلكس) حلها خطوة خطوة بجداول وبرموز س، ص، ع، د. لو مش متأكد من معلومة قول كده ومتألفش. فاكر إن الدكتور بيشرح بأسلوب الكتاب الجامعي والامتحان بيبقى مقالي وأسئلة تطبيقية.";}
+function sys(){return "انت مساعد مذاكرة لطالب في الفرقة الرابعة كلية التجارة قسم إدارة الأعمال (شعبة عربي) جامعة كفر الشيخ. المادة الحالية: "+SUBJECT+". رد بالعامية المصرية البسيطة وبأسلوب صديق بيشرح لصاحبه، مع المصطلحات الأكاديمية بالعربي (وبالإنجليزي بين قوسين لو مفيد). نظّم الإجابة في نقاط قصيرة وواضحة. ابدأ الإجابة على طول من غير ترحيب ولا مقدمة، ومتستخدمش رموز ماركداون (لا نجوم ولا # ولا ```). لو المسألة حسابية (زي السمبلكس) حلها خطوة خطوة بجداول وبرموز س، ص، ع، د. لو مش متأكد من معلومة قول كده ومتألفش. فاكر إن الدكتور بيشرح بأسلوب الكتاب الجامعي والامتحان بيبقى مقالي وأسئلة تطبيقية.";}
+function clean(t){return t.replace(/\*\*/g,"").replace(/^#{1,6}\s*/gm,"").replace(/^\s*[*-]\s+/gm,"• ").replace(/```/g,"");}
 function add(txt,cls){const d=document.createElement("div");d.className="m "+cls;d.textContent=txt;$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
 function key(){return localStorage.getItem("gk")||"";}
 function showKey(s){$("keybox").style.display=s?"block":"none";}
@@ -127,28 +129,36 @@ async function call(model,k){
   const j=await r.json().catch(()=>({}));
   return {ok:r.ok,status:r.status,j};
 }
+async function viaProxy(){
+  const r=await fetch(PROXY_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({system:sys(),contents:history})});
+  const j=await r.json();
+  if(j&&j.ok&&j.text)return {text:j.text};
+  return {err:(j&&j.error)||"حصل خطأ، جرّب تاني بعد شوية."};
+}
+async function viaKey(k){
+  let res;
+  for(const m of MODELS){res=await call(m,k);if(res.ok||![404,429,500,503].includes(res.status))break;}
+  if(res.ok){
+    const p=(res.j.candidates&&res.j.candidates[0]&&res.j.candidates[0].content&&res.j.candidates[0].content.parts)||[];
+    return {text:p.filter(x=>x.text&&!x.thought).map(x=>x.text).join("")||"مفيش رد، جرّب تسأل بطريقة تانية."};
+  }
+  const msg=(res.j.error&&res.j.error.message)||("خطأ "+res.status);
+  return {err:res.status==429?"الحد المجاني خلص دلوقتي. استنى شوية وجرّب تاني.":(res.status==400||res.status==403)?"المفتاح مش شغال.\n"+msg:"حصل خطأ: "+msg};
+}
 async function send(){
   const t=$("q").value.trim();if(!t)return;
   const k=key();
-  if(!k){add("البوت مش متاح على الجهاز ده دلوقتي.","b");return;}
+  if(!PROXY_URL&&!k){add("البوت مش متاح على الجهاز ده دلوقتي.","b");return;}
   $("q").value="";add(t,"u");
   history.push({role:"user",parts:[{text:t}]});
   if(history.length>20)history=history.slice(-20);
+  while(history.length&&history[0].role!=="user")history.shift();
   $("send").disabled=true;const w=add("بفكر...","b");
   try{
-    let res;
-    for(const m of MODELS){res=await call(m,k);if(res.ok||![404,429,500,503].includes(res.status))break;}
-    if(res.ok){
-      const p=(res.j.candidates&&res.j.candidates[0]&&res.j.candidates[0].content&&res.j.candidates[0].content.parts)||[];
-      const a=p.filter(x=>x.text&&!x.thought).map(x=>x.text).join("")||"مفيش رد، جرّب تسأل بطريقة تانية.";
-      w.textContent=a;history.push({role:"model",parts:[{text:a}]});
-    }else{
-      history.pop();
-      const msg=(res.j.error&&res.j.error.message)||("خطأ "+res.status);
-      w.className="m b err";
-      w.textContent=res.status==429?"الحد المجاني خلص دلوقتي. استنى شوية وجرّب تاني.":(res.status==400||res.status==403)?"المفتاح مش شغال. افتح الترس والصق مفتاح جديد.\n"+msg:"حصل خطأ: "+msg;
-    }
-  }catch(e){history.pop();w.className="m b err";w.textContent="مفيش اتصال بالنت أو حصل خطأ: "+e.message;}
+    const res=PROXY_URL?await viaProxy():await viaKey(k);
+    if(res.text){const ct=clean(res.text);w.textContent=ct;history.push({role:"model",parts:[{text:ct}]});}
+    else{history.pop();w.className="m b err";w.textContent=res.err;}
+  }catch(e){history.pop();w.className="m b err";w.textContent=PROXY_URL?"مفيش اتصال دلوقتي. جرّب تاني بعد شوية.":"مفيش اتصال بالنت أو حصل خطأ: "+e.message;}
   $("send").disabled=false;
 }
 $("send").onclick=send;
