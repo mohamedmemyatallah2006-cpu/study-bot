@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<link rel="icon" href="data:,">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#4a2c1a">
 <script>document.documentElement.dataset.theme=localStorage.getItem("th")||"";</script>
@@ -102,10 +103,12 @@ const MODELS=["gemini-3.5-flash-lite","gemini-3.8-flash"];
 const BASE="https://generativelanguage.googleapis.com/v1beta/models/";
 const $=id=>document.getElementById(id);
 const SUBJ=["الإدارة الاستراتيجية","نظريات التنظيم","إدارة الجودة","بحوث التسويق","بحوث العمليات (السمبلكس)","نظم المعلومات الإدارية"];
-SUBJ.forEach((n,i)=>{const b=document.createElement("button");b.textContent=n;if(!i)b.className="on";b.onclick=()=>{$("subj").value=n;document.querySelectorAll("#chips button").forEach(x=>x.className="");b.className="on";history=[];};$("chips").appendChild(b);});
+let SUBJECT=localStorage.getItem("sj");if(!SUBJ.includes(SUBJECT))SUBJECT=SUBJ[0];
+SUBJ.forEach(n=>{const b=document.createElement("button");b.textContent=n;if(n===SUBJECT)b.className="on";b.onclick=()=>{SUBJECT=n;localStorage.setItem("sj",n);document.querySelectorAll("#chips button").forEach(x=>x.className="");b.className="on";b.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});history=[];};$("chips").appendChild(b);});
+{const o=document.querySelector("#chips button.on");if(o)setTimeout(()=>o.scrollIntoView({inline:"center",block:"nearest"}),50);}
 
 let history=[];
-function sys(){return "انت مساعد مذاكرة لطالب في الفرقة الرابعة كلية التجارة قسم إدارة الأعمال (شعبة عربي) جامعة كفر الشيخ. المادة الحالية: "+$("subj").value+". رد بالعامية المصرية البسيطة وبأسلوب صديق بيشرح لصاحبه، مع المصطلحات الأكاديمية بالعربي (وبالإنجليزي بين قوسين لو مفيد). نظّم الإجابة في نقاط قصيرة وواضحة. لو المسألة حسابية (زي السمبلكس) حلها خطوة خطوة بجداول وبرموز س، ص، ع، د. لو مش متأكد من معلومة قول كده ومتألفش. فاكر إن الدكتور بيشرح بأسلوب الكتاب الجامعي والامتحان بيبقى مقالي وأسئلة تطبيقية.";}
+function sys(){return "انت مساعد مذاكرة لطالب في الفرقة الرابعة كلية التجارة قسم إدارة الأعمال (شعبة عربي) جامعة كفر الشيخ. المادة الحالية: "+SUBJECT+". رد بالعامية المصرية البسيطة وبأسلوب صديق بيشرح لصاحبه، مع المصطلحات الأكاديمية بالعربي (وبالإنجليزي بين قوسين لو مفيد). نظّم الإجابة في نقاط قصيرة وواضحة. لو المسألة حسابية (زي السمبلكس) حلها خطوة خطوة بجداول وبرموز س، ص، ع، د. لو مش متأكد من معلومة قول كده ومتألفش. فاكر إن الدكتور بيشرح بأسلوب الكتاب الجامعي والامتحان بيبقى مقالي وأسئلة تطبيقية.";}
 function add(txt,cls){const d=document.createElement("div");d.className="m "+cls;d.textContent=txt;$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
 function key(){return localStorage.getItem("gk")||"";}
 function showKey(s){$("keybox").style.display=s?"block":"none";}
