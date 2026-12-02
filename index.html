@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<script>document.documentElement.dataset.theme=localStorage.getItem("th")||"";</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مساعد المذاكرة</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:#f3f4f6;height:100dvh;display:flex;flex-direction:column;color:#1f2937}
+header{background:#1e3a8a;color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center}
+header h1{font-size:17px;margin:0;flex:1}
+select{font:inherit;padding:6px;border-radius:8px;border:0;max-width:55%}
+#gear{background:none;border:0;color:#fff;font-size:20px}
+#chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:88%;padding:9px 12px;border-radius:14px;line-height:1.7;white-space:pre-wrap;word-wrap:break-word;font-size:15px}
+.u{align-self:flex-start;background:#1e3a8a;color:#fff;border-bottom-right-radius:4px}
+.b{align-self:flex-end;background:#fff;border:1px solid #e5e7eb;border-bottom-left-radius:4px}
+.err{background:#fee2e2;border-color:#fecaca;color:#7f1d1d}
+#quick{display:flex;gap:6px;padding:6px 8px;background:#e5e7eb;overflow-x:auto}
+#quick button{flex:1;white-space:nowrap;padding:7px 10px;border-radius:16px;border:1px solid #9ca3af;background:#fff;font:inherit;font-size:14px}
+#bar{display:flex;gap:6px;padding:8px;background:#fff}
+#q{flex:1;font:inherit;font-size:16px;padding:9px;border:1px solid #d1d5db;border-radius:10px;resize:none;max-height:110px}
+#send{padding:0 16px;border:0;border-radius:10px;background:#1e3a8a;color:#fff;font:inherit}
+#send:disabled{opacity:.5}
+#keybox{display:none;padding:10px;background:#fef3c7;font-size:14px}
+#keybox input{width:100%;font-size:15px;padding:8px;margin:6px 0;direction:ltr}
+#keybox button{padding:7px 14px;font:inherit}
+
+
+:root{--bg:#f3e7d3;--hdr:#4a2c1a;--hdrt:#fff4e0;--bar:#ead9bd;--card:#fffaf0;--cardb:#d9c3a0;--txt:#3a2314;--acc:#6f4326;--onacc:#fff8ec;--chip:#fffaf0;--chipb:#c9ae85;--chipt:#5a3820;--qt:#6f4326;--ubub:#6f4326;--ut:#fff8ec;--ph:#8a6e55}
+:root[data-theme=indigo]{--bg:#1a0b3b;--hdr:#2a1066;--hdrt:#fff;--bar:#220c52;--card:#2d1470;--cardb:#4b2a9e;--txt:#f5eeff;--acc:linear-gradient(135deg,#8b5cf6,#ec4899);--onacc:#fff;--chip:#34177f;--chipb:#6d3fd6;--chipt:#e6d8ff;--qt:#ffd1f0;--ubub:linear-gradient(135deg,#7c3aed,#db2777);--ut:#fff;--ph:#b9a2f0}
+:root[data-theme=navy]{--bg:#031238;--hdr:#06235e;--hdrt:#7fe3ff;--bar:#041a4a;--card:#0a2a6e;--cardb:#1459c7;--txt:#eaf6ff;--acc:linear-gradient(135deg,#1d6bff,#00d4ff);--onacc:#02122e;--chip:#0a2a6e;--chipb:#1f78ff;--chipt:#bfe6ff;--qt:#7fe3ff;--ubub:linear-gradient(135deg,#1456ff,#0096e6);--ut:#fff;--ph:#7fa8d8}
+:root[data-theme=sunset]{--bg:#0b0614;--hdr:#160a26;--hdrt:#ffb347;--bar:#120820;--card:#1e0f33;--cardb:#4a2268;--txt:#fff4e8;--acc:linear-gradient(135deg,#a855f7,#ff7a1a);--onacc:#fff;--chip:#22103a;--chipb:#5b2d8a;--chipt:#ffd9b0;--qt:#ffb347;--ubub:linear-gradient(135deg,#9333ea,#f97316);--ut:#fff;--ph:#b79ad0}
+body{background:var(--bg);color:var(--txt)}
+header{background:var(--hdr);border-bottom:1px solid var(--cardb)}
+header h1,#gear{color:var(--hdrt)}
+#chips,#quick,#bar{background:var(--bar);border-color:var(--cardb)}
+#chips button,#quick button{background:var(--chip);border-color:var(--chipb);color:var(--chipt)}
+#quick button{color:var(--qt);font-weight:600}
+#chips button.on{background:var(--acc);border-color:transparent;color:var(--onacc);font-weight:800}
+.u{background:var(--ubub);color:var(--ut)}
+.b{background:var(--card);border:1px solid var(--cardb);color:var(--txt);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.err{background:#fde2dd;border-color:#e8a79c;color:#7a1f14}
+#q{background:var(--card);border-color:var(--chipb);color:var(--txt)}
+#q::placeholder{color:var(--ph)}
+#send{background:var(--acc);color:var(--onacc);font-weight:800}
+#keybox{background:var(--card);color:var(--txt);border-bottom:1px solid var(--cardb)}
+#keybox input{background:var(--bg);color:var(--txt);border:1px solid var(--chipb);border-radius:8px}
+#keybox button{background:var(--acc);color:var(--onacc);border:0;border-radius:8px}
+#themes button{margin:2px;background:var(--chip);color:var(--chipt);border:1px solid var(--chipb);border-radius:8px;padding:5px 10px;font:inherit}
+#chips{display:flex;gap:6px;padding:8px;overflow-x:auto;border-bottom:1px solid var(--cardb)}
+#chips button{white-space:nowrap;padding:6px 12px;border-radius:16px;border:1px solid;font:inherit;font-size:13px;flex:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 مساعد المذاكرة</h1>
+  <input type="hidden" id="subj" value="الإدارة الاستراتيجية">
+  <button id="gear" title="مفتاح Gemini">⚙️</button>
+</header>
+<div id="chips"></div>
+<div id="keybox">
+  الصق مفتاح Gemini هنا. بيتحفظ على موبايلك بس ومش بيترفع على GitHub.
+  <div id="themes">الشكل: <button data-th="">قهوة</button><button data-th="indigo">بنفسجي</button><button data-th="navy">أزرق</button><button data-th="sunset">غروب</button></div>
+  <input id="key" type="password" placeholder="AIza... أو AQ...">
+  <button id="savekey">حفظ</button> <button id="delkey">مسح المفتاح</button>
+</div>
+<div id="chat"></div>
+<div id="quick">
+  <button data-t="اشرحلي">اشرح</button>
+  <button data-t="لخّصلي">لخّص</button>
+  <button data-t="اديني مسألة تدريب مع حلها خطوة خطوة عن">مسألة</button>
+  <button data-t="اديني أسئلة امتحان متوقعة مع إجاباتها عن">أسئلة امتحان</button>
+</div>
+<div id="bar">
+  <textarea id="q" rows="1" placeholder="اكتب سؤالك أو الموضوع..."></textarea>
+  <button id="send">إرسال</button>
+</div>
+<script>
+const MODELS=["gemini-3.5-flash-lite","gemini-3.8-flash"];
+const BASE="https://generativelanguage.googleapis.com/v1beta/models/";
+const $=id=>document.getElementById(id);
+const SUBJ=["الإدارة الاستراتيجية","نظريات التنظيم","إدارة الجودة","بحوث التسويق","بحوث العمليات (السمبلكس)","نظم المعلومات الإدارية"];
+SUBJ.forEach((n,i)=>{const b=document.createElement("button");b.textContent=n;if(!i)b.className="on";b.onclick=()=>{$("subj").value=n;document.querySelectorAll("#chips button").forEach(x=>x.className="");b.className="on";history=[];};$("chips").appendChild(b);});
+
+let history=[];
+function sys(){return "انت مساعد مذاكرة لطالب في الفرقة الرابعة كلية التجارة قسم إدارة الأعمال (شعبة عربي) جامعة كفر الشيخ. المادة الحالية: "+$("subj").value+". رد بالعامية المصرية البسيطة وبأسلوب صديق بيشرح لصاحبه، مع المصطلحات الأكاديمية بالعربي (وبالإنجليزي بين قوسين لو مفيد). نظّم الإجابة في نقاط قصيرة وواضحة. لو المسألة حسابية (زي السمبلكس) حلها خطوة خطوة بجداول وبرموز س، ص، ع، د. لو مش متأكد من معلومة قول كده ومتألفش. فاكر إن الدكتور بيشرح بأسلوب الكتاب الجامعي والامتحان بيبقى مقالي وأسئلة تطبيقية.";}
+function add(txt,cls){const d=document.createElement("div");d.className="m "+cls;d.textContent=txt;$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
+function key(){return localStorage.getItem("gk")||"";}
+function showKey(s){$("keybox").style.display=s?"block":"none";}
+document.querySelectorAll("#themes button").forEach(b=>b.onclick=()=>{localStorage.setItem("th",b.dataset.th);document.documentElement.dataset.theme=b.dataset.th;});
+$("gear").onclick=()=>showKey($("keybox").style.display!=="block");
+$("savekey").onclick=()=>{const k=$("key").value.trim();if(k){localStorage.setItem("gk",k);$("key").value="";showKey(false);add("تمام، المفتاح اتحفظ. اسألني.","b");}};
+$("delkey").onclick=()=>{localStorage.removeItem("gk");add("المفتاح اتمسح من الموبايل.","b");};
+document.querySelectorAll("#quick button").forEach(b=>b.onclick=()=>{const q=$("q");q.value=b.dataset.t+" "+q.value;q.focus();});
+async function call(model,k){
+  const r=await fetch(BASE+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":k},
+    body:JSON.stringify({systemInstruction:{parts:[{text:sys()}]},contents:history})});
+  const j=await r.json().catch(()=>({}));
+  return {ok:r.ok,status:r.status,j};
+}
+async function send(){
+  const t=$("q").value.trim();if(!t)return;
+  const k=key();
+  if(!k){showKey(true);add("محتاج مفتاح Gemini الأول (الترس فوق).","b err");return;}
+  $("q").value="";add(t,"u");
+  history.push({role:"user",parts:[{text:t}]});
+  if(history.length>20)history=history.slice(-20);
+  $("send").disabled=true;const w=add("بفكر...","b");
+  try{
+    let res;
+    for(const m of MODELS){res=await call(m,k);if(res.ok||![404,429,500,503].includes(res.status))break;}
+    if(res.ok){
+      const p=(res.j.candidates&&res.j.candidates[0]&&res.j.candidates[0].content&&res.j.candidates[0].content.parts)||[];
+      const a=p.filter(x=>x.text&&!x.thought).map(x=>x.text).join("")||"مفيش رد، جرّب تسأل بطريقة تانية.";
+      w.textContent=a;history.push({role:"model",parts:[{text:a}]});
+    }else{
+      history.pop();
+      const msg=(res.j.error&&res.j.error.message)||("خطأ "+res.status);
+      w.className="m b err";
+      w.textContent=res.status==429?"الحد المجاني خلص دلوقتي. استنى شوية وجرّب تاني.":(res.status==400||res.status==403)?"المفتاح مش شغال. افتح الترس والصق مفتاح جديد.\n"+msg:"حصل خطأ: "+msg;
+    }
+  }catch(e){history.pop();w.className="m b err";w.textContent="مفيش اتصال بالنت أو حصل خطأ: "+e.message;}
+  $("send").disabled=false;
+}
+$("send").onclick=send;
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&window.innerWidth>700){e.preventDefault();send();}});
+add("أهلاً يا محمد 👋 اختار المادة من فوق واسألني أي حاجة، أو دوس على اشرح / لخّص / مسألة / أسئلة امتحان.","b");
+if(!key())showKey(true);
+</script>
+</body>
+</html>
