@@ -67,6 +67,11 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
 #card .sm{opacity:.75;font-size:13px}
 #x{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:17px;border:0;background:var(--chip);color:var(--chipt);font-size:16px}
 #ver{margin-top:14px;font-size:11px;opacity:.5;user-select:none;padding:6px}
+#pv{display:none;padding:6px 10px;background:var(--bar);align-items:center;gap:10px}
+#pv img{height:56px;border-radius:8px;border:1px solid var(--cardb)}
+#pvx{border:0;border-radius:14px;width:28px;height:28px;background:var(--chip);color:var(--chipt)}
+#cam{width:44px;border:1px solid var(--chipb);border-radius:10px;background:var(--chip);font-size:20px}
+.m img{display:block;max-width:100%;max-height:200px;border-radius:8px;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -94,7 +99,9 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <button data-t="اديني مسألة تدريب مع حلها خطوة خطوة عن">مسألة</button>
   <button data-t="اديني أسئلة امتحان متوقعة مع إجاباتها عن">أسئلة امتحان</button>
 </div>
+<div id="pv"><img id="pvi" alt=""><button id="pvx" aria-label="إزالة الصورة">✕</button></div>
 <div id="bar">
+  <button id="cam" aria-label="إرفاق صورة">📷</button><input id="file" type="file" accept="image/*" hidden>
   <textarea id="q" rows="1" placeholder="اكتب سؤالك أو الموضوع..."></textarea>
   <button id="send">إرسال</button>
 </div>
@@ -109,9 +116,26 @@ SUBJ.forEach(n=>{const b=document.createElement("button");b.textContent=n;if(n==
 {const o=document.querySelector("#chips button.on");if(o)setTimeout(()=>o.scrollIntoView({inline:"center",block:"nearest"}),50);}
 
 let history=[];
-function sys(){return "انت مساعد مذاكرة لطالب في الفرقة الرابعة كلية التجارة قسم إدارة الأعمال (شعبة عربي) جامعة كفر الشيخ. المادة الحالية: "+SUBJECT+". رد بالعامية المصرية البسيطة وبأسلوب صديق بيشرح لصاحبه، مع المصطلحات الأكاديمية بالعربي (وبالإنجليزي بين قوسين لو مفيد). نظّم الإجابة في نقاط قصيرة وواضحة. ابدأ الإجابة على طول من غير ترحيب ولا مقدمة، ومتستخدمش رموز ماركداون (لا نجوم ولا # ولا ```). لو المسألة حسابية (زي السمبلكس) حلها خطوة خطوة بجداول وبرموز س، ص، ع، د. لو مش متأكد من معلومة قول كده ومتألفش. فاكر إن الدكتور بيشرح بأسلوب الكتاب الجامعي والامتحان بيبقى مقالي وأسئلة تطبيقية.";}
+function sys(){return sys0()+" ممكن الطالب يبعت صورة لمسألة أو صفحة من الكتاب: اقرا اللي في الصورة وساعده فيه، ولو الصورة مش واضحة قوله يصورها تاني."}
+function sys0(){return "انت مساعد مذاكرة لطالب في الفرقة الرابعة كلية التجارة قسم إدارة الأعمال (شعبة عربي) جامعة كفر الشيخ. المادة الحالية: "+SUBJECT+". رد بالعامية المصرية البسيطة وبأسلوب صديق بيشرح لصاحبه، مع المصطلحات الأكاديمية بالعربي (وبالإنجليزي بين قوسين لو مفيد). نظّم الإجابة في نقاط قصيرة وواضحة. ابدأ الإجابة على طول من غير ترحيب ولا مقدمة، ومتستخدمش رموز ماركداون (لا نجوم ولا # ولا ```). لو المسألة حسابية (زي السمبلكس) حلها خطوة خطوة بجداول وبرموز س، ص، ع، د. لو مش متأكد من معلومة قول كده ومتألفش. فاكر إن الدكتور بيشرح بأسلوب الكتاب الجامعي والامتحان بيبقى مقالي وأسئلة تطبيقية.";}
 function clean(t){return t.replace(/\*\*/g,"").replace(/^#{1,6}\s*/gm,"").replace(/^\s*[*-]\s+/gm,"• ").replace(/```/g,"");}
-function add(txt,cls){const d=document.createElement("div");d.className="m "+cls;d.textContent=txt;$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
+let IMG=null;
+const toB64=(c)=>c.toDataURL("image/jpeg",0.78).split(",")[1];
+async function shrink(f){
+  const bmp=await createImageBitmap(f);
+  const s=Math.min(1,1280/Math.max(bmp.width,bmp.height));
+  const c=document.createElement("canvas");c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);
+  c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+  return {data:toB64(c),url:c.toDataURL("image/jpeg",0.5)};
+}
+function clearImg(){IMG=null;$("pv").style.display="none";$("file").value="";}
+$("cam").onclick=()=>$("file").click();
+$("pvx").onclick=clearImg;
+$("file").onchange=async()=>{const f=$("file").files[0];if(!f)return;
+  try{const r=await shrink(f);if(r.data.length>1800000){add("الصورة كبيرة قوي. صورها تاني من قرب أكتر.","b err");clearImg();return;}
+  IMG=r;$("pvi").src=r.url;$("pv").style.display="flex";}
+  catch(e){add("مقدرتش أفتح الصورة دي. جرّب صورة تانية.","b err");clearImg();}};
+function add(txt,cls,img){const d=document.createElement("div");d.className="m "+cls;if(img){const i=document.createElement("img");i.src=img;d.appendChild(i);}d.appendChild(document.createTextNode(txt));$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
 function key(){return localStorage.getItem("gk")||"";}
 function showKey(s){$("keybox").style.display=s?"block":"none";}
 document.querySelectorAll("#themes button").forEach(b=>b.onclick=()=>{localStorage.setItem("th",b.dataset.th);document.documentElement.dataset.theme=b.dataset.th;});
@@ -146,18 +170,20 @@ async function viaKey(k){
   return {err:res.status==429?"الحد المجاني خلص دلوقتي. استنى شوية وجرّب تاني.":(res.status==400||res.status==403)?"المفتاح مش شغال.\n"+msg:"حصل خطأ: "+msg};
 }
 async function send(){
-  const t=$("q").value.trim();if(!t)return;
+  let t=$("q").value.trim();if(!t&&!IMG)return;if(!t)t="اشرح الصورة دي";
   const k=key();
   if(!PROXY_URL&&!k){add("البوت مش متاح على الجهاز ده دلوقتي.","b");return;}
-  $("q").value="";add(t,"u");
-  history.push({role:"user",parts:[{text:t}]});
+  $("q").value="";const im=IMG;add(t,"u",im&&im.url);clearImg();
+  const ent={role:"user",parts:[{text:t}]};if(im)ent.parts.push({inlineData:{mimeType:"image/jpeg",data:im.data}});
+  history.push(ent);
   if(history.length>20)history=history.slice(-20);
   while(history.length&&history[0].role!=="user")history.shift();
   $("send").disabled=true;const w=add("بفكر...","b");
   try{
     const res=PROXY_URL?await viaProxy():await viaKey(k);
-    if(res.text){const ct=clean(res.text);w.textContent=ct;history.push({role:"model",parts:[{text:ct}]});}
-    else{history.pop();w.className="m b err";w.textContent=res.err;}
+    const strip=()=>{if(ent.parts.length>1)ent.parts=[{text:t+" (كان معاها صورة)"}];};
+    if(res.text){strip();const ct=clean(res.text);w.textContent=ct;history.push({role:"model",parts:[{text:ct}]});}
+    else{strip();history.pop();w.className="m b err";w.textContent=res.err;}
   }catch(e){history.pop();w.className="m b err";w.textContent=PROXY_URL?"مفيش اتصال دلوقتي. جرّب تاني بعد شوية.":"مفيش اتصال بالنت أو حصل خطأ: "+e.message;}
   $("send").disabled=false;
 }
