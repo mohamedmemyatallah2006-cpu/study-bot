@@ -142,7 +142,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <p>الفرقة الرابعة، قسم إدارة الأعمال، جامعة كفر الشيخ</p>
   <p class="sm">ذكاء اصطناعي مفتوح، ومعاه وضع المذاكرة للفرقة الرابعة</p>
   <p class="sm" id="whoami"></p><button id="chgname">تغيير الاسم</button>
-  <div id="ver">الإصدار 1.7</div></div></div>
+  <div id="ver">الإصدار 1.9</div></div></div>
 <div id="chips"></div>
 <div id="keybox">
   الصق مفتاح Gemini هنا. بيتحفظ على موبايلك بس ومش بيترفع على GitHub.
@@ -209,7 +209,9 @@ SUBJ.forEach(n=>{const b=document.createElement("button");b.textContent=n==="ع�
 
 let history=[];
 /* ===== مكتبة الكتب ===== */
-const LIBS={"إدارة الجودة":"lib-quality.txt","نظريات التنظيم":"lib-org.txt","الإدارة الاستراتيجية":"lib-strategy.txt"};
+const LIBS={"إدارة الجودة":"lib-quality.json","نظريات التنظيم":"lib-org.json","الإدارة الاستراتيجية":"lib-strategy.json","بحوث العمليات (السمبلكس)":"lib-or.json","نظم المعلومات الإدارية":"lib-mis.json","بحوث التسويق":"lib-marketing.json"};
+const PDFS={"بحوث العمليات (السمبلكس)":"or.pdf","نظم المعلومات الإدارية":"mis.pdf","بحوث التسويق":"marketing.pdf"};
+const PDFC={};let PDFP=null;
 const LIBSYS=" اتبعت مع سؤال الطالب مقتطفات من كتاب المادة (قبل كل مقتطف رقم صفحة الـPDF). جاوب من المقتطفات دي بس وبالمصري وبصياغة بسيطة، واذكر رقم الصفحة بين قوسين (ص ٢٠). لو الإجابة مش في المقتطفات قول «مش لاقيه في الكتاب» ومتألفش. المقتطفات مستخرجة من PDF وفيها أخطاء إملائية بسيطة، صححها لو المعنى واضح.";
 const LIBNONE=" بحثت في كتاب المادة ومفيش جزء مناسب لسؤال الطالب. لو السؤال عن محتوى المادة قول بوضوح «مش لاقيه في الكتاب» ومتألفش إجابة من عندك.";
 let LIBON=0,LIBNF=0,LIBPLAIN=null;const LIBC={};
@@ -223,7 +225,7 @@ function ntoks(s){s=String(s).replace(/ايزو|سوات|سوت|دمينج|دي�
 function feats(toks){const f=new Map();for(const t of toks){f.set(t,(f.get(t)||0)+1);if(t.length>=5){const k="~"+t.slice(0,4);f.set(k,(f.get(k)||0)+0.5);}}return f;}
 function libBuild(d){const N=d.c.length,df=new Map(),docs=[];let tl=0;
   for(const [p,t] of d.c){const toks=ntoks(t),f=feats(toks);docs.push({p,t,f,len:toks.length||1});tl+=toks.length||1;for(const k of f.keys())df.set(k,(df.get(k)||0)+1);}
-  return {docs,df,N,avg:tl/N};}
+  return {docs,df,N,avg:tl/N,tables:d.tables||[]};}
 function libFind(L,q,n){const qt=ntoks(q);if(!qt.length)return [];
   const absent=qt.filter(t=>t.length>=3&&!/^[0-9]+$/.test(t)&&L.df.get(t)===undefined);
   const qf=feats(qt);const k1=1.2,b=0.75;let res=[];
@@ -233,14 +235,58 @@ function libFind(L,q,n){const qt=ntoks(q);if(!qt.length)return [];
   res.sort((a,b)=>b.s-a.s);
   const need=qt.length>=3?2:1;
   return res.filter(r=>(r.hit>=need||r.s>=6)&&(!absent.length||r.dist>0)).slice(0,n);}
+const REPO_API="https://api.github.com/repos/mohamedmemyatallah2006-cpu/study-bot/contents/";
+const LKEY="libpath_v1";let LIBLIST=null,LIBPATHS={};
+try{const o=JSON.parse(localStorage.getItem(LKEY)||"{}");if(o&&o.t&&Date.now()-o.t<864e5&&o.v)LIBPATHS=o.v;}catch(e){}
+function libSavePaths(){try{localStorage.setItem(LKEY,JSON.stringify({t:Date.now(),v:LIBPATHS}));}catch(e){}}
+async function libRepoList(){if(LIBLIST)return LIBLIST;
+  try{const r=await fetch(REPO_API,{cache:"no-store"});if(!r.ok)return null;const j=await r.json();
+    if(!Array.isArray(j))return null;LIBLIST=j.filter(x=>x&&x.type==="file"&&x.name).map(x=>x.name);return LIBLIST;}catch(e){return null;}}
+async function libResolve(sub){
+  if(LIBPATHS[sub])return LIBPATHS[sub];
+  const base=String(LIBS[sub]||"").replace(/\.(json|txt)$/,"");
+  if(!base)return null;
+  const list=await libRepoList();if(!list)return null;
+  const cands=list.filter(n=>n.indexOf(base+".")===0||n.indexOf(base+"-")===0);
+  if(!cands.length)return null;
+  const pick=cands.filter(n=>/\.json$/.test(n))[0]||cands.filter(n=>/\.txt$/.test(n))[0]||cands[0];
+  LIBPATHS[sub]=pick;libSavePaths();return pick;}
 async function libLoad(sub){const f=LIBS[sub];if(!f)return null;if(LIBC[sub])return LIBC[sub];
-  try{const r=await fetch(f);if(!r.ok)throw 0;const d=await r.json();LIBC[sub]=libBuild(d);}catch(e){LIBC[sub]=null;}return LIBC[sub];}
+  for(const u of [f,f.replace(/\.json$/,".txt")]){try{const r=await fetch(u);if(!r.ok)continue;const d=await r.json();LIBC[sub]=libBuild(d);return LIBC[sub];}catch(e){}}
+  try{const p=await libResolve(sub);if(p){const r=await fetch(p);if(r.ok){const d=await r.json();LIBC[sub]=libBuild(d);LIBS[sub]=p;return LIBC[sub];}}}catch(e){}
+  LIBC[sub]=null;return LIBC[sub];}
 async function libAsk(t){if(!LIBS[SUBJECT])return null;const L=await libLoad(SUBJECT);if(!L)return null;
   const hits=libFind(L,t,4);if(!hits.length)return {none:true};
   let ctx="",tot=0;for(const h of hits){const part="\n[ص "+h.d.p+"] "+h.d.t;if(tot+part.length>2800&&tot>0)break;ctx+=part;tot+=part.length;}
-  return {ctx:"\n\n--- مقتطفات من كتاب "+SUBJECT+" ---"+ctx};}
+  const tp=hits[0].d.p;
+  return {ctx:"\n\n--- مقتطفات من كتاب "+SUBJECT+" ---"+ctx,page:tp,tbl:(L.tables||[]).indexOf(tp)>=0};}
 function fitBudget(){const sl=sys().length;let tot=sl+history.reduce((a,h)=>a+((h.parts[0]&&h.parts[0].text)||"").length,0);
   while(tot>7400&&history.length>1){const h=history.shift();tot-=((h.parts[0]&&h.parts[0].text)||"").length;while(history.length>1&&history[0].role!=="user"){const g=history.shift();tot-=((g.parts[0]&&g.parts[0].text)||"").length;}}}
+
+async function pdfLib(){
+  const cur=window["pdfjs-dist/build/pdf"];if(cur)return cur;
+  if(!PDFP){PDFP=new Promise(res=>{
+    const s=document.createElement("script");
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    s.onload=()=>{const L=window["pdfjs-dist/build/pdf"];if(!L)return res(null);L.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";res(L);};
+    s.onerror=()=>res(null);
+    document.head.appendChild(s);
+    setTimeout(()=>res(window["pdfjs-dist/build/pdf"]||null),12000);
+  });}
+  const L=await PDFP;if(!L)PDFP=null;return L;}
+async function pageImg(sub,pno){
+  const f=PDFS[sub];if(!f||!pno)return null;
+  try{
+    const L=await pdfLib();if(!L)return null;
+    let doc=PDFC[sub];
+    if(!doc){doc=await L.getDocument({url:f,rangeChunkSize:65536,disableAutoFetch:true,disableStream:true}).promise;PDFC[sub]=doc;}
+    const page=await doc.getPage(pno);
+    const v0=page.getViewport({scale:1});
+    const vp=page.getViewport({scale:1600/Math.max(v0.width,v0.height)});
+    const cv=document.createElement("canvas");cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+    await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
+    return cv.toDataURL("image/jpeg",0.8).split(",")[1];
+  }catch(e){return null;}}
 
 function sys(){return sys0()+(LIBON?LIBSYS:(LIBNF?LIBNONE:""))+" ممكن الطالب يبعت صورة لمسألة أو صفحة من الكتاب: اقرا اللي في الصورة وساعده فيه، ولو الصورة مش واضحة قوله يصورها تاني. خلي الرد مختصر ومباشر (حوالي ٤ إلى ٨ سطور) إلا لو الطالب طلب شرح مفصل أو حل مسألة خطوة خطوة."}
 function sys0(){
@@ -609,8 +655,12 @@ async function send(){
   $("q").value="";const im=IMG;add(t,"u",im&&im.url);clearImg();
   const ent={role:"user",parts:[{text:t+(NPICK?" (الصورة دي تجميعة من "+NPICK+" صور مترتبة في شبكة، من فوق لتحت ومن اليمين للشمال. اتكلم عن كل صورة لوحدها)":"")}]};if(im)ent.parts.push({inlineData:{mimeType:"image/jpeg",data:im.data}});
   LASTQ=t;LASTIM=im;
-  LIBON=0;LIBNF=0;LIBPLAIN=ent.parts[0].text;
-  if(!im&&!drawKind(t)&&LIBS[SUBJECT]){try{const lr=await libAsk(t);if(lr&&lr.none)LIBNF=1;else if(lr&&lr.ctx){ent.parts[0].text=LIBPLAIN+lr.ctx;LIBON=1;}}catch(e){}}
+  LIBON=0;LIBNF=0;LIBPLAIN=ent.parts[0].text;let PGN=0;
+  if(!drawKind(t)&&LIBS[SUBJECT]&&t.length>=10){try{const lr=await libAsk(t);
+    if(lr&&lr.none){if(!im)LIBNF=1;}
+    else if(lr&&lr.ctx){ent.parts[0].text=LIBPLAIN+lr.ctx;LIBON=1;
+      if(lr.tbl){const pi=await pageImg(SUBJECT,lr.page);if(pi){if(im)PGN=1;ent.parts=[{text:ent.parts[0].text},{inlineData:{mimeType:"image/jpeg",data:pi}}];}}
+    }}catch(e){}}
   if(!im&&drawKind(t)&&SUBJECT!=="عام"&&SUBJECT!=="إدارة الجودة"){
     logUse(t,im);
     const w0=add("المخطط ده تبع مادة إدارة الجودة، ومادة "+SUBJECT+" هي المختارة دلوقتي. تحب أغير المادة؟","b");
@@ -638,6 +688,7 @@ async function send(){
     }
     if(ent.parts.length>1)ent.parts=[{text:t+" (كان معاها صورة)"}];
     if(LIBPLAIN!==null){ent.parts[0].text=LIBPLAIN;LIBPLAIN=null;}
+    if(PGN)add("الصورة اللي بعتها سبتها على جنب للسؤال ده، وبعتلك صفحة الكتاب اللي فيها الجدول.","b");
     if(res&&res.err){history.pop();w.className="m b err";w.textContent=res.err;}
     else if(svg){
       const extra=clean(String(res.text||"").replace(svg,"").replace(/```[a-zA-Z]*/g,"")).trim();
