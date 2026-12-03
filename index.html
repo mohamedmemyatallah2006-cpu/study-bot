@@ -133,6 +133,10 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
 #scopecard li{margin:3px 0}
 #scopecard .nt{margin:12px 0 0;font-size:11px;opacity:.6}
 #scopex{position:absolute;top:8px;left:8px;width:30px;height:30px;border-radius:15px;border:0;background:var(--chip);color:var(--chipt);font-size:15px;padding:0}
+#chat .sxbox{overflow-x:auto;margin:6px 0}
+#chat table.sx{direction:ltr;border-collapse:collapse;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;background:rgba(0,0,0,.05);border-radius:8px}
+#chat table.sx th,#chat table.sx td{padding:3px 6px;text-align:center;white-space:nowrap;border-bottom:1px solid rgba(0,0,0,.08)}
+#chat table.sx th{font-weight:700;opacity:.8}
 #sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;display:flex;align-items:flex-end}
 #sheetbg[hidden]{display:none}
 #sheet{width:100%;background:var(--card);color:var(--txt);border-radius:22px 22px 0 0;padding:12px 14px 22px;box-shadow:0 -8px 30px rgba(0,0,0,.4)}
@@ -154,7 +158,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <p>الفرقة الرابعة، قسم إدارة الأعمال، جامعة كفر الشيخ</p>
   <p class="sm">ذكاء اصطناعي مفتوح، ومعاه وضع المذاكرة للفرقة الرابعة</p>
   <p class="sm" id="whoami"></p><button id="chgname">تغيير الاسم</button>
-  <div id="ver">الإصدار 1.11</div></div></div>
+  <div id="ver">الإصدار 1.13</div></div></div>
 <div id="chips"></div>
 <div id="scopebar" hidden><button id="scopebtn">📋 مقرر المادة</button></div>
 <div id="keybox">
@@ -226,8 +230,8 @@ let history=[];
 const LIBS={"إدارة الجودة":"lib-quality.json","نظريات التنظيم":"lib-org.json","الإدارة الاستراتيجية":"lib-strategy.json","بحوث العمليات (السمبلكس)":"lib-or.json","نظم المعلومات الإدارية":"lib-mis.json","بحوث التسويق":"lib-marketing.json"};
 const PDFS={"بحوث العمليات (السمبلكس)":"or.pdf","نظم المعلومات الإدارية":"mis.pdf","بحوث التسويق":"marketing.pdf"};
 const PDFC={};let PDFP=null;
-const LIBSYS=" اتبعت مع سؤال الطالب مقتطفات من كتاب المادة (قبل كل مقتطف رقم صفحة الـPDF). جاوب من المقتطفات دي بس وبالمصري وبصياغة بسيطة، واذكر رقم الصفحة بين قوسين (ص ٢٠). لو الإجابة مش في المقتطفات قول «مش لاقيه في الكتاب» ومتألفش. المقتطفات مستخرجة من PDF وفيها أخطاء إملائية بسيطة، صححها لو المعنى واضح.";
-const LIBNONE=" بحثت في كتاب المادة ومفيش جزء مناسب لسؤال الطالب. لو السؤال عن محتوى المادة قول بوضوح «مش لاقيه في الكتاب» ومتألفش إجابة من عندك.";
+const LIBSYS=" اتبعت مع سؤال الطالب مقتطفات من كتاب المادة (قبل كل مقتطف رقم صفحة الـPDF). استخدمها كأساس للإجابة، واذكر رقم الصفحة بين قوسين (ص ٢٠). لو المقتطفات ناقصة أو مشوهة، كمّل من الطريقة القياسية وقول إن الجزء ده مش من نص الكتاب. المسائل الحسابية حلها كاملة بنفسك لحد النتيجة، ومتقولش «مش لاقيه في الكتاب» على مسألة.";
+const LIBNONE=" مفيش مقتطف جاهز من الكتاب للسؤال ده. لو مسألة أو حساب، حلها بالطريقة القياسية بالخطوات وقول إنها من الطريقة القياسية مش من نص الكتاب. لو نظري، قول «مش لاقيه في الكتاب» في سطر ومتألفش.";
 
 /* ===== المقرر ===== */
 const COURSE={
@@ -242,7 +246,8 @@ const COURSE={
  inc:["السمبلكس (الفصل الثاني)","النقل: الركن الشمالي الشرقي وأقل التكاليف","التخصيص بالطريقتين","بيرت (الفصل الخامس)"],
  exc:["الفصل الرابع: تخطيط ورقابة المشروعات بالمسار الحرج","طريقة فوجل في النقل"],
  pages:[[127,244,""]],
- kw:["فوجل","vogel","Vogel"]}};
+ kw:["فوجل","vogel","Vogel"],
+ boost:[["سمبلكس|simplex|جدول|تكرار|برمجة خطية",52,78,2.2]]}};
 function scopeSys(){const c=COURSE[SUBJECT];if(!c)return "";
  return " مقرر المادة اللي الدكتور حدده: "+c.p+" رتب إجابتك على الأجزاء المقررة الأول. لو السؤال عن جزء ملغي من المقرر، قول في أول سطر وبصراحة إن الجزء ده «ملغي من المقرر»، وبعد كده لو الموضوع يستاهل اشرحه باختصار ووضّح إنه ملغي ومش مطلوب.";}
 function scopeOut(sc,d,q){if(!sc)return 0;const t=d.t||"";
@@ -351,7 +356,10 @@ async function libAsk(t){
   if(!L){L=await Promise.race([libLoad(SUBJECT),new Promise(r=>setTimeout(()=>r(null),160))]);}
   if(!L)return {pending:true};
   const sc=COURSE[SUBJECT]||null;
-  const all=libFind(L,t,10);if(!all.length)return {none:true};
+  let all=libFind(L,t,12);if(!all.length)return {none:true};
+  if(sc&&sc.boost)for(const b of sc.boost){try{if(new RegExp(b[0],"i").test(t)){
+    for(const h of all)h.rs=h.s*((h.d.p>=b[1]&&h.d.p<=b[2])?b[3]:1);
+    all.sort((x,y)=>y.rs-x.rs);}}catch(e){}}
   let hits=all,off=0,dropped=0;
   if(sc){const inS=all.filter(h=>!scopeOut(sc,h.d,t));
     dropped=all.slice(0,4).filter(h=>scopeOut(sc,h.d,t)).length;
@@ -359,9 +367,12 @@ async function libAsk(t){
     if(sc.kw)for(const k of sc.kw){if(t.indexOf(k)>=0){off=1;break;}}}
   hits=hits.slice(0,4);
   let ctx="",tot=0;for(const h of hits){const part="\n[ص "+h.d.p+"] "+h.d.t;if(tot+part.length>2800&&tot>0)break;ctx+=part;tot+=part.length;}
-  const tp=hits[0].d.p;
+  const tb=(L.tables||[]);let tp=hits[0].d.p;
+  const th=hits.filter(h=>tb.indexOf(h.d.p)>=0)[0];if(th&&mathish(t))tp=th.d.p;
   const pre=off?"\n\n(المقتطفات دي من جزء ملغي من المقرر)":(dropped?"\n\n(في مقتطفات اتشالت لأنها من جزء ملغي من المقرر)":"");
-  return {ctx:"\n\n--- مقتطفات من كتاب "+SUBJECT+" ---"+ctx+pre,page:tp,tbl:(L.tables||[]).indexOf(tp)>=0,off:off};}
+  return {ctx:"\n\n--- مقتطفات من كتاب "+SUBJECT+" ---"+ctx+pre,page:tp,tbl:tb.indexOf(tp)>=0,off:off};}
+function mathish(t){return /[0-9\u0660-\u0669]/.test(t)&&((t.match(/[=\u2264\u2265<>+\-\u00d7\u00f7]/g)||[]).length>=2);}
+const MATHHINT="(المطلوب: حل كامل لحد الحل الأمثل. اكتب كل جدول سمبلكس كصفوف منفصلة وبين الأعمدة | : الأساس | Cj | س | ص | متغير فائض | الكمية، وتحت كل جدول صف Zj وصف Cj-Zj. حدد المتغير الداخل والخارج، وكرر لحد ما كل Cj-Zj أصغر من أو يساوي صفر، وبعدها اكتب الحل الأمثل وقيمة Z. متختصرش ومتوقفش قبل النتيجة النهائية.)";
 function fitBudget(){const sl=sys().length;let tot=sl+history.reduce((a,h)=>a+((h.parts[0]&&h.parts[0].text)||"").length,0);
   while(tot>7400&&history.length>1){const h=history.shift();tot-=((h.parts[0]&&h.parts[0].text)||"").length;while(history.length>1&&history[0].role!=="user"){const g=history.shift();tot-=((g.parts[0]&&g.parts[0].text)||"").length;}}}
 
@@ -390,7 +401,7 @@ async function pageImg(sub,pno){
     return cv.toDataURL("image/jpeg",0.8).split(",")[1];
   }catch(e){return null;}}
 
-function sys(){return sys0()+scopeSys()+(LIBON?LIBSYS:(LIBNF?LIBNONE:""))+" ممكن الطالب يبعت صورة لمسألة أو صفحة من الكتاب: اقرا اللي في الصورة وساعده فيه، ولو الصورة مش واضحة قوله يصورها تاني. خلي الرد مختصر ومباشر (حوالي ٤ إلى ٨ سطور) إلا لو الطالب طلب شرح مفصل أو حل مسألة خطوة خطوة."}
+function sys(){return sys0()+scopeSys()+(LIBON?LIBSYS:(LIBNF?LIBNONE:""))+(HASIMG?" الطالب بعت مع السؤال صورة: اقراها وساعده فيها، ولو مش واضحة قوله يصورها تاني.":" متكلمش عن الصور ولا عن أزرار تعديل الصور ولا تطلب من الطالب يصور حاجة، إلا لو هو سأل عن صورة.")+" خلي الرد مختصر ومباشر (حوالي ٤ إلى ٨ سطور) إلا لو الطالب طلب شرح مفصل أو كانت مسألة حسابية، فكمّل الحل لآخره."}
 function sys0(){
   const base="انت مساعد ذكاء اصطناعي ودود جوه تطبيق «مساعد المذاكرة» (تصميم محمد ميمي عطاالله)، بيستخدمه طلبة الفرقة الرابعة كلية التجارة قسم إدارة الأعمال (شعبة عربي) جامعة كفر الشيخ. رد بالعامية المصرية البسيطة وبأسلوب صديق، في نقاط قصيرة وواضحة. ابدأ الإجابة على طول من غير ترحيب ولا مقدمة، ومتستخدمش رموز ماركداون (لا نجوم ولا # ولا ```). لو مش متأكد من معلومة قول كده ومتألفش. "+(NAME?"اسم المستخدم: "+NAME+". ناديه بيه أحيانًا بس مش في كل رد. ":"")+"انت مش بتقدر تنتج أو تعدل صور. لو حد طلب تعديل صورة قوله إن التطبيق فيه أزرار تعديل بسيطة (تدوير، إضاءة، تباين، أبيض وأسود، وضع المستند) بتظهر تحت الصورة بعد ما يرفعها بزرار ✏️ تعديل، وإنك تقدر تقرا الصورة وتشرحها بس.";
   if(SUBJECT==="عام")return base+" المستخدم مختارش مادة، فجاوب على أي سؤال في أي موضوع بحرية (مذاكرة، شغل، برمجة، لغات، حياة يومية وغيره). لو السؤال حسابي حله خطوة خطوة. المواد الستة المتاحة في التطبيق: "+SUBJ.slice(1).join("، ")+".";
@@ -399,7 +410,7 @@ function sys0(){
   "لو السؤال واضح إنه من مادة تانية من دول: "+others+"؛ متجاوبش عليه، وقول بجملة قصيرة إنه تبع مادة (اسمها)، واسأله يغير المادة، واكتب في آخر الرد بالظبط العلامة [[SWITCH:اسم المادة زي ما هو مكتوب هنا]]. لو السؤال برة المواد الستة كلها، قول إنه برة نطاق المادة المختارة وإنه يقدر يختار «عام»، واكتب [[SWITCH:عام]]. لو السؤال متابعة أو شكر أو سلام أو مش واضح، رد عادي من غير علامة. متكتبش العلامة في أي حالة تانية.";
 }
 function clean(t){return t.replace(/\*\*/g,"").replace(/^#{1,6}\s*/gm,"").replace(/^\s*[*-]\s+/gm,"• ").replace(/```/g,"");}
-let IMG=null,ED=null,LASTQ="",LASTIM=null;
+let IMG=null,ED=null,LASTQ="",LASTIM=null,HASIMG=0;
 const toB64=(c)=>c.toDataURL("image/jpeg",0.7).split(",")[1];
 async function shrink(f){
   let bmp=null,img=null;
@@ -749,20 +760,209 @@ function compressHist(){
 }
 
 async function ask(S){return PROXY_URL?await viaProxy(S):await viaKey(key(),S);}
+/* ===== حل السمبلكس بالكود (مظبوط) ===== */
+function arD(s){return String(s).replace(/[\u0660-\u0669]/g,c=>String(c.charCodeAt(0)-0x0660)).replace(/[\u06F0-\u06F9]/g,c=>String(c.charCodeAt(0)-0x06F0));}
+function gcd2(a,b){a=Math.abs(a);b=Math.abs(b);while(b){const t=a%b;a=b;b=t;}return a||1;}
+function fr(n,d){d=(d===undefined?1:d);if(!isFinite(n)||!isFinite(d)||d===0)return [0,1];if(d<0){n=-n;d=-d;}n=Math.round(n);d=Math.round(d);const g=gcd2(n,d);return [n/g,d/g];}
+function fadd(a,b){return fr(a[0]*b[1]+b[0]*a[1],a[1]*b[1]);}
+function fsub(a,b){return fr(a[0]*b[1]-b[0]*a[1],a[1]*b[1]);}
+function fmul(a,b){return fr(a[0]*b[0],a[1]*b[1]);}
+function fdiv(a,b){return fr(a[0]*b[1],a[1]*b[0]);}
+function fz(a){return a[0]===0;}
+function fp(a){return a[0]>0;}
+function fcmp(a,b){return a[0]*b[1]-b[0]*a[1];}
+function fstr(a){return a[1]===1?String(a[0]):(a[0]+"/"+a[1]);}
+const LPV=["س","ص","ع"];
+function lpHasVar(s){return String(s).replace(/[،,]/g," ").split(/[\s+\-]+/).some(x=>/^\d*\.?\d*[سصع]$/.test(x));}
+function lpCoeffs(s){
+  s=arD(String(s)).replace(/\s+/g,"").replace(/[،,]/g,"").replace(/[×*]/g,"");
+  if(!/[سصع]/.test(s))return null;
+  s=s.replace(/^([^+\-])/,"+$1");
+  const terms=s.split(/(?=[+\-])/).filter(Boolean);
+  const out=[fr(0,1),fr(0,1),fr(0,1)];let ok=0;
+  for(const term of terms){
+    const m=/^([+\-]?)(\d*\.?\d*)([سصع])$/.exec(term);
+    if(!m)return null;
+    const sign=m[1]==="-"?-1:1;
+    const co=(m[2]===""||m[2]===".")?1:parseFloat(m[2]);
+    if(!isFinite(co))return null;
+    const idx=LPV.indexOf(m[3]);
+    out[idx]=fadd(out[idx],fr(sign*Math.round(co*1000),1000));ok++;
+  }
+  return ok?out:null;}
+function lpNum(s){const m=/(-?\d+\.?\d*)/.exec(arD(String(s)));return m?parseFloat(m[1]):null;}
+function parseLP(txt){
+  const t=arD(String(txt)).replace(/\u2264/g,"<=").replace(/\u2265/g,">=").replace(/\u2266/g,"<=").replace(/\u2267/g,">=");
+  const lines=t.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean);
+  let c=null,cons=[],minf=0,objLine="";
+  for(const L of lines){
+    const hasLE=L.indexOf("<=")>=0,hasGE=L.indexOf(">=")>=0;
+    if(hasLE||hasGE){
+      const parts=L.split(hasLE?"<=":">=");
+      if(parts.length<2)continue;
+      const a=lpCoeffs(parts[0]),b=lpNum(parts[1]);
+      if(!a||b===null)continue;
+      if(hasGE&&b===0&&a.every(x=>x[0]>=0))continue;
+      cons.push({a:a,op:hasLE?"<=":">=",b:fr(Math.round(b*1000),1000)});
+      continue;
+    }
+    const eq=L.split("=");
+    if(eq.length===2){
+      if(!lpHasVar(eq[0])&&lpHasVar(eq[1])){
+        const co=lpCoeffs(eq[1]);
+        if(co){c=co;objLine=L;minf=/أقل|اقل|أدنى|ادنى|تكلفة|min/i.test(L);}
+      }else{
+        const a=lpCoeffs(eq[0]),b=lpNum(eq[1]);
+        if(a&&b!==null)cons.push({a:a,op:"=",b:fr(Math.round(b*1000),1000)});
+      }
+    }
+  }
+  if(!c||!cons.length||minf)return null;
+  if(cons.some(x=>x.op!=="<="))return null;
+  const n=c[2][0]!==0?3:(c[1][0]!==0?2:1);
+  for(const x of cons)for(let j=n;j<3;j++)if(x.a[j][0]!==0)return null;
+  return {c:c.slice(0,n),A:cons.map(x=>x.a.slice(0,n)),b:cons.map(x=>x.b),n:n,objLine:objLine};
+}
+function simplexRun(A,b,c){
+  const m=b.length,n=c.length;
+  let T=[],basic=[];
+  for(let i=0;i<m;i++){
+    const row=[];
+    for(let j=0;j<n+m+1;j++)row.push(fr(0,1));
+    for(let j=0;j<n;j++)row[j]=A[i][j];
+    row[n+i]=fr(1,1);row[n+m]=b[i];
+    T.push(row);basic.push(n+i);
+  }
+  const cost=c.concat(Array.from({length:m},()=>fr(0,1)));
+  const snaps=[];
+  for(let it=0;it<80;it++){
+    const zj=[],cz=[];let Z=fr(0,1);
+    for(let j=0;j<n+m;j++){let s=fr(0,1);for(let i=0;i<m;i++)s=fadd(s,fmul(cost[basic[i]],T[i][j]));zj.push(s);cz.push(fsub(cost[j],s));}
+    for(let i=0;i<m;i++)Z=fadd(Z,fmul(cost[basic[i]],T[i][n+m]));
+    let e=-1;
+    for(let j=0;j<n+m;j++){if(fp(cz[j])){e=j;break;}}
+    const snap={T:T.map(r=>r.slice()),basic:basic.slice(),zj:zj,cz:cz,Z:Z,e:e,l:-1,ratios:[]};
+    if(e<0){snaps.push(snap);break;}
+    let l=-1,best=null;
+    for(let i=0;i<m;i++){
+      if(!fp(T[i][e])){snap.ratios.push(null);continue;}
+      const r=fdiv(T[i][n+m],T[i][e]);snap.ratios.push(r);
+      if(!best||fcmp(r,best)<0){best=r;l=i;}
+    }
+    snap.l=l;
+    snaps.push(snap);
+    if(l<0)break;
+    const p=T[l][e];
+    for(let j=0;j<n+m+1;j++)T[l][j]=fdiv(T[l][j],p);
+    for(let i=0;i<m;i++){
+      if(i===l)continue;
+      const f=T[i][e];if(fz(f))continue;
+      for(let j=0;j<n+m+1;j++)T[i][j]=fsub(T[i][j],fmul(f,T[l][j]));
+    }
+    basic[l]=e;
+  }
+  return {snaps:snaps,m:m,n:n};
+}
+function lpTerm(x,v){
+  if(fz(x))return "";
+  const sg=x[0]<0?" - ":" + ";
+  const co=(x[1]===1&&(x[0]===1||x[0]===-1))?"":fstr([Math.abs(x[0]),x[1]]);
+  return sg+co+v;
+}
+function lpLine(arr,vn){
+  let s=arr.map((x,j)=>lpTerm(x,vn[j])).join("");
+  s=s.replace(/^ \+ /,"").replace(/^ - /,"-");
+  return s;
+}
+function lpPad(rows){
+  const w=[];
+  for(const r of rows)for(let i=0;i<r.length;i++)w[i]=Math.max(w[i]||0,String(r[i]).length);
+  return rows.map(r=>r.map((c,i)=>String(c).padStart(w[i])).join("  ")).join("\n");
+}
+function simplexAnswer(t){
+  try{
+    const lp=parseLP(t);
+    if(!lp)return null;
+    const n=lp.n,m=lp.A.length;
+    if(m<1||m>8||n<1||n>3)return null;
+    const R=simplexRun(lp.A,lp.b,lp.c);
+    if(!R.snaps.length)return null;
+    const vn=LPV.slice(0,n);
+    const sn=[];for(let i=0;i<m;i++)sn.push("ف"+(i+1));
+    const allN=vn.concat(sn);
+    const cost=lp.c.concat(Array.from({length:m},()=>fr(0,1)));
+    const parts=[];let buf=[];
+    const flush=()=>{if(buf.length){parts.push({t:"p",text:buf.join("\n")});buf=[];}};
+    buf.push("الحل بطريقة السمبلكس، محسوب خطوة بخطوة:");
+    buf.push("");
+    buf.push("دالة الهدف: تعظيم Z = "+lpLine(lp.c,vn));
+    buf.push("القيود بعد إضافة المتغيرات الفائضة:");
+    for(let i=0;i<m;i++)buf.push(lpLine(lp.A[i],vn)+" + "+sn[i]+" = "+fstr(lp.b[i]));
+    for(let k=0;k<R.snaps.length;k++){
+      const s=R.snaps[k];
+      flush();
+      buf.push("الجدول "+(k+1)+(k===R.snaps.length-1?" (الأخير)":"")+":");
+      flush();
+      const rows=[["الأساس","Cj"].concat(allN).concat(["الكمية"])];
+      for(let i=0;i<m;i++){
+        const bv=s.basic[i];
+        rows.push([allN[bv],fstr(cost[bv])].concat(s.T[i].slice(0,n+m).map(fstr)).concat([fstr(s.T[i][n+m])]));
+      }
+      rows.push(["Zj",""].concat(s.zj.map(fstr)).concat([fstr(s.Z)]));
+      rows.push(["Cj-Zj",""].concat(s.cz.map(fstr)).concat([""]));
+      parts.push({t:"tbl",rows:rows});
+      if(s.e<0){buf.push("كل قيم Cj-Zj أصغر من أو تساوي صفر، يبقى ده الحل الأمثل.");break;}
+      const rat=s.ratios.map((r,i)=>r?(allN[s.basic[i]]+": "+fstr(s.T[i][n+m])+" ÷ "+fstr(s.T[i][s.e])+" = "+fstr(r)):null).filter(Boolean).join("، ");
+      buf.push("الداخل: "+allN[s.e]+" (أكبر قيمة موجبة في Cj-Zj = "+fstr(s.cz[s.e])+").");
+      if(s.l>=0)buf.push("الخارج: "+allN[s.basic[s.l]]+" (أصغر نسبة: "+rat+"). العنصر المحوري "+fstr(s.T[s.l][s.e])+".");
+    }
+    const last=R.snaps[R.snaps.length-1];
+    const x=Array(n).fill(fr(0,1));
+    for(let i=0;i<m;i++){const bv=last.basic[i];if(bv<n)x[bv]=last.T[i][n+m];}
+    buf.push("");
+    buf.push("الحل الأمثل: "+vn.map((v,j)=>v+" = "+fstr(x[j])).join("، ")+"، وقيمة Z = "+fstr(last.Z)+".");
+    buf.push("لو عايز شرح أكتر لأي خطوة اكتب: اشرحلي الخطوة دي.");
+    flush();
+    return {parts:parts,plain:parts.map(p=>p.t==="tbl"?lpPad(p.rows):p.text).join("\n\n")};
+  }catch(e){return null;}
+}
+function addSimplex(sa){
+  const d=document.createElement("div");d.className="m b";
+  for(const p of sa.parts){
+    if(p.t==="tbl"){
+      const box=document.createElement("div");box.className="sxbox";
+      const tb=document.createElement("table");tb.className="sx";tb.setAttribute("dir","ltr");
+      for(let i=0;i<p.rows.length;i++){
+        const tr=document.createElement("tr");
+        for(const cell of p.rows[i]){const td=document.createElement(i===0?"th":"td");td.textContent=cell;tr.appendChild(td);}
+        tb.appendChild(tr);
+      }
+      box.appendChild(tb);d.appendChild(box);
+    }
+    else{const sp=document.createElement("div");sp.textContent=p.text;d.appendChild(sp);}
+  }
+  $("chat").appendChild(d);$("chat").scrollTop=1e9;return d;
+}
+
 async function send(){
   let NPICK=0;if(PICKS.length>1){NPICK=PICKS.length;IMG=await collage(PICKS);}
   let t=$("q").value.trim();if(!t&&!IMG)return;if(!t)t="اشرح الصورة دي";
   const k=key();
   if(!PROXY_URL&&!k){add("البوت مش متاح على الجهاز ده دلوقتي.","b");return;}
-  $("q").value="";const im=IMG;add(t,"u",im&&im.url);clearImg();
+  $("q").value="";const im=IMG;HASIMG=im?1:0;add(t,"u",im&&im.url);clearImg();
   const ent={role:"user",parts:[{text:t+(NPICK?" (الصورة دي تجميعة من "+NPICK+" صور مترتبة في شبكة، من فوق لتحت ومن اليمين للشمال. اتكلم عن كل صورة لوحدها)":"")}]};if(im)ent.parts.push({inlineData:{mimeType:"image/jpeg",data:im.data}});
   LASTQ=t;LASTIM=im;
+  if(!im&&!drawKind(t)&&mathish(t)){const sa=simplexAnswer(t);
+    if(sa){logUse(t,im);history.push({role:"user",parts:[{text:t}]});addSimplex(sa);history.push({role:"model",parts:[{text:sa.plain}]});
+      if(history.length>8)history=history.slice(-8);$("send").disabled=false;return;}}
   LIBON=0;LIBNF=0;LIBPLAIN=ent.parts[0].text;let PGN=0;
+  const MATHQ=!drawKind(t)&&mathish(t)&&/سمبلكس|simplex|قيود|برمجة خطية|بشرط|[≤≥]/i.test(t);
   if(!drawKind(t)&&LIBS[SUBJECT]&&t.length>=10){try{const lr=await libAsk(t);
     if(lr&&lr.none){if(!im)LIBNF=1;}
     else if(lr&&lr.ctx){ent.parts[0].text=LIBPLAIN+lr.ctx;LIBON=1;
       if(lr.tbl){const pi=await pageImg(SUBJECT,lr.page);if(pi){if(im)PGN=1;ent.parts=[{text:ent.parts[0].text},{inlineData:{mimeType:"image/jpeg",data:pi}}];}}
     }}catch(e){}}
+  if(MATHQ)ent.parts[0].text+="\n\n"+MATHHINT;
   if(!im&&drawKind(t)&&SUBJECT!=="عام"&&SUBJECT!=="إدارة الجودة"){
     logUse(t,im);
     const w0=add("المخطط ده تبع مادة إدارة الجودة، ومادة "+SUBJECT+" هي المختارة دلوقتي. تحب أغير المادة؟","b");
