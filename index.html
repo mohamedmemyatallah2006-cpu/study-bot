@@ -121,6 +121,18 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
 #hint{display:flex;align-items:center;gap:8px;padding:4px 14px;background:var(--bar);font-size:13px;color:#fb7185}
 #hint[hidden]{display:none}
 #hint i{width:9px;height:9px;border-radius:50%;background:#fb7185;display:inline-block}
+#scopebar{padding:0 8px 8px;background:var(--bar);border-bottom:1px solid var(--cardb)}
+#scopebar[hidden]{display:none}
+#scopebtn{font:inherit;font-size:12px;padding:5px 12px;border-radius:14px;border:1px solid var(--chipb);background:var(--chip);color:var(--chipt)}
+#scopeov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;align-items:center;justify-content:center;padding:14px}
+#scopeov[hidden]{display:none}
+#scopecard{position:relative;width:100%;max-width:430px;max-height:82vh;overflow:auto;background:var(--card);color:var(--txt);border:1px solid var(--cardb);border-radius:18px;padding:16px 14px 18px;font-size:14px;line-height:1.75}
+#scopecard h3{margin:0 0 10px;font-size:16px}
+#scopecard .s1{margin:10px 0 4px;font-weight:800;font-size:13px;opacity:.85}
+#scopecard ul{margin:0;padding:0;list-style:none}
+#scopecard li{margin:3px 0}
+#scopecard .nt{margin:12px 0 0;font-size:11px;opacity:.6}
+#scopex{position:absolute;top:8px;left:8px;width:30px;height:30px;border-radius:15px;border:0;background:var(--chip);color:var(--chipt);font-size:15px;padding:0}
 #sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;display:flex;align-items:flex-end}
 #sheetbg[hidden]{display:none}
 #sheet{width:100%;background:var(--card);color:var(--txt);border-radius:22px 22px 0 0;padding:12px 14px 22px;box-shadow:0 -8px 30px rgba(0,0,0,.4)}
@@ -142,8 +154,9 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <p>الفرقة الرابعة، قسم إدارة الأعمال، جامعة كفر الشيخ</p>
   <p class="sm">ذكاء اصطناعي مفتوح، ومعاه وضع المذاكرة للفرقة الرابعة</p>
   <p class="sm" id="whoami"></p><button id="chgname">تغيير الاسم</button>
-  <div id="ver">الإصدار 1.10</div></div></div>
+  <div id="ver">الإصدار 1.11</div></div></div>
 <div id="chips"></div>
+<div id="scopebar" hidden><button id="scopebtn">📋 مقرر المادة</button></div>
 <div id="keybox">
   الصق مفتاح Gemini هنا. بيتحفظ على موبايلك بس ومش بيترفع على GitHub.
   <div id="themes">الشكل: <button data-th="">قهوة</button><button data-th="indigo">بنفسجي</button><button data-th="navy">أزرق</button><button data-th="sunset">غروب</button></div>
@@ -169,6 +182,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
     <button id="shot" class="ib" aria-label="كاميرا أو معرض أو ملفات"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
   <input id="shotfile" type="file" accept="image/*" capture="environment"><input id="file" type="file" accept="image/*" multiple><input id="fileany" type="file" accept="*/*" multiple>
 </div>
+<div id="scopeov" hidden><div id="scopecard"><button id="scopex" aria-label="إغلاق">✕</button><h3 id="scopeh">المقرر</h3><div id="scopeb"></div></div></div>
 <div id="sheetbg" hidden><div id="sheet"><div class="grab"></div><div class="opts">
   <button id="o-cam"><b style="background:#ec4899"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></b>الكاميرا</button>
   <button id="o-gal"><b style="background:#8b5cf6"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></b>المعرض</button>
@@ -203,7 +217,7 @@ let SUBJECT=localStorage.getItem("sj");if(!SUBJ.includes(SUBJECT))SUBJECT=SUBJ[0
 let NAME=(localStorage.getItem("nm2")||"").trim();
 function cleanName(v){return String(v||"").replace(/[^\p{L}\p{N} ]/gu,"").replace(/\s+/g," ").trim().slice(0,30);}
 const LIBNOTE={};function showLibNote(n){if(n==="عام"||LIBNOTE[n])return;LIBNOTE[n]=1;add("كتاب المادة دي لسه مش متضاف، فبجاوبك من معلوماتي العامة.","b");}
-function setSubject(n){SUBJECT=n;localStorage.setItem("sj",n);if(LIBS[n])libLoad(n);else showLibNote(n);document.querySelectorAll("#chips button").forEach(x=>x.className=x.dataset.s===n?"on":"");const o=document.querySelector("#chips button.on");if(o)o.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});history=[];}
+function setSubject(n){SUBJECT=n;localStorage.setItem("sj",n);try{scopeRender();}catch(e){}if(LIBS[n])libLoad(n);else showLibNote(n);document.querySelectorAll("#chips button").forEach(x=>x.className=x.dataset.s===n?"on":"");const o=document.querySelector("#chips button.on");if(o)o.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});history=[];}
 SUBJ.forEach(n=>{const b=document.createElement("button");b.textContent=n==="عام"?"🌐 عام":n;b.dataset.s=n;if(n===SUBJECT)b.className="on";b.onclick=()=>setSubject(n);$("chips").appendChild(b);});
 {const o=document.querySelector("#chips button.on");if(o)setTimeout(()=>o.scrollIntoView({inline:"center",block:"nearest"}),50);}
 
@@ -214,6 +228,42 @@ const PDFS={"بحوث العمليات (السمبلكس)":"or.pdf","نظم ال
 const PDFC={};let PDFP=null;
 const LIBSYS=" اتبعت مع سؤال الطالب مقتطفات من كتاب المادة (قبل كل مقتطف رقم صفحة الـPDF). جاوب من المقتطفات دي بس وبالمصري وبصياغة بسيطة، واذكر رقم الصفحة بين قوسين (ص ٢٠). لو الإجابة مش في المقتطفات قول «مش لاقيه في الكتاب» ومتألفش. المقتطفات مستخرجة من PDF وفيها أخطاء إملائية بسيطة، صححها لو المعنى واضح.";
 const LIBNONE=" بحثت في كتاب المادة ومفيش جزء مناسب لسؤال الطالب. لو السؤال عن محتوى المادة قول بوضوح «مش لاقيه في الكتاب» ومتألفش إجابة من عندك.";
+
+/* ===== المقرر ===== */
+const COURSE={
+"الإدارة الاستراتيجية":{
+ p:"الفصل الأول (النشأة والمعوقات) كله، والفصل الثاني كله، والفصل الثالث ملغي ما عدا «المدخل الوظيفي» و«7s»، والفصل الرابع كله، والفصل الخامس كله ما عدا «العوامل المؤثرة في تحديد الغايات والأهداف» و«مراجعة واختبار الغايات».",
+ inc:["الفصل الأول: النشأة والمعوقات","الفصل الثاني: كله","الفصل الثالث: «المدخل الوظيفي» و«7s» بس","الفصل الرابع: كله","الفصل الخامس: كله ما عدا موضوعين"],
+ exc:["الفصل الثالث كله ما عدا المدخل الوظيفي و 7s","العوامل المؤثرة في تحديد الغايات والأهداف","مراجعة واختبار الغايات"],
+ pages:[[55,78,"المدخل|7s|7S|7 s|سبع"],[109,110,""]],
+ kw:["العوامل المؤ","مراجعة واختبار الغايات"]},
+"بحوث العمليات (السمبلكس)":{
+ p:"السمبلكس، والنقل (الركن الشمالي الشرقي وأقل التكاليف، وطريقة فوجل ملغية)، والتخصيص بالطريقتين، وبيرت من الفصل الخامس. الفصل الرابع (المسار الحرج) ملغي بالكامل.",
+ inc:["السمبلكس (الفصل الثاني)","النقل: الركن الشمالي الشرقي وأقل التكاليف","التخصيص بالطريقتين","بيرت (الفصل الخامس)"],
+ exc:["الفصل الرابع: تخطيط ورقابة المشروعات بالمسار الحرج","طريقة فوجل في النقل"],
+ pages:[[127,244,""]],
+ kw:["فوجل","vogel","Vogel"]}};
+function scopeSys(){const c=COURSE[SUBJECT];if(!c)return "";
+ return " مقرر المادة اللي الدكتور حدده: "+c.p+" رتب إجابتك على الأجزاء المقررة الأول. لو السؤال عن جزء ملغي من المقرر، قول في أول سطر وبصراحة إن الجزء ده «ملغي من المقرر»، وبعد كده لو الموضوع يستاهل اشرحه باختصار ووضّح إنه ملغي ومش مطلوب.";}
+function scopeOut(sc,d,q){if(!sc)return 0;const t=d.t||"";
+  if(sc.pages)for(const rg of sc.pages){const a=rg[0],b=rg[1],keep=rg[2];
+    if(d.p>=a&&d.p<=b){if(keep){try{if(new RegExp(keep,"i").test(t)||new RegExp(keep,"i").test(q))return 0;}catch(e){}}return 1;}}
+  if(sc.kw)for(const k of sc.kw){if(t.indexOf(k)>=0)return 1;}
+  return 0;}
+function scopeRender(){try{
+  const c=COURSE[SUBJECT],bar=$("scopebar");
+  if(!c){bar.hidden=true;return;}
+  bar.hidden=false;
+  $("scopeh").textContent="مقرر "+SUBJECT;
+  let h="";
+  if(c.inc)h+='<p class="s1">الداخل في المقرر</p><ul>'+c.inc.map(x=>'<li class="ok">✅ '+x+'</li>').join("")+"</ul>";
+  if(c.exc)h+='<p class="s1">الملغي</p><ul>'+c.exc.map(x=>'<li class="no">❌ '+x+'</li>').join("")+"</ul>";
+  h+='<p class="nt">ده اللي الدكتور حدده. لو في تحديث قوله.</p>';
+  $("scopeb").innerHTML=h;
+}catch(e){}}
+try{$("scopebtn").onclick=()=>{$("scopeov").hidden=false;scopeRender();};
+$("scopex").onclick=()=>{$("scopeov").hidden=true;};
+$("scopeov").onclick=e=>{if(e.target.id==="scopeov")$("scopeov").hidden=true;};}catch(e){}
 let LIBON=0,LIBNF=0,LIBPLAIN=null;const LIBC={};
 const ARD={"٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9","۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9"};
 function nkey(s){return String(s).normalize("NFKC").toLowerCase().replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[٠-٩۰-۹]/g,c=>ARD[c]||c);}
@@ -300,10 +350,18 @@ async function libAsk(t){
   let L=LIBC[SUBJECT];
   if(!L){L=await Promise.race([libLoad(SUBJECT),new Promise(r=>setTimeout(()=>r(null),160))]);}
   if(!L)return {pending:true};
-  const hits=libFind(L,t,4);if(!hits.length)return {none:true};
+  const sc=COURSE[SUBJECT]||null;
+  const all=libFind(L,t,10);if(!all.length)return {none:true};
+  let hits=all,off=0,dropped=0;
+  if(sc){const inS=all.filter(h=>!scopeOut(sc,h.d,t));
+    dropped=all.slice(0,4).filter(h=>scopeOut(sc,h.d,t)).length;
+    if(inS.length)hits=inS;else off=1;
+    if(sc.kw)for(const k of sc.kw){if(t.indexOf(k)>=0){off=1;break;}}}
+  hits=hits.slice(0,4);
   let ctx="",tot=0;for(const h of hits){const part="\n[ص "+h.d.p+"] "+h.d.t;if(tot+part.length>2800&&tot>0)break;ctx+=part;tot+=part.length;}
   const tp=hits[0].d.p;
-  return {ctx:"\n\n--- مقتطفات من كتاب "+SUBJECT+" ---"+ctx,page:tp,tbl:(L.tables||[]).indexOf(tp)>=0};}
+  const pre=off?"\n\n(المقتطفات دي من جزء ملغي من المقرر)":(dropped?"\n\n(في مقتطفات اتشالت لأنها من جزء ملغي من المقرر)":"");
+  return {ctx:"\n\n--- مقتطفات من كتاب "+SUBJECT+" ---"+ctx+pre,page:tp,tbl:(L.tables||[]).indexOf(tp)>=0,off:off};}
 function fitBudget(){const sl=sys().length;let tot=sl+history.reduce((a,h)=>a+((h.parts[0]&&h.parts[0].text)||"").length,0);
   while(tot>7400&&history.length>1){const h=history.shift();tot-=((h.parts[0]&&h.parts[0].text)||"").length;while(history.length>1&&history[0].role!=="user"){const g=history.shift();tot-=((g.parts[0]&&g.parts[0].text)||"").length;}}}
 
@@ -332,7 +390,7 @@ async function pageImg(sub,pno){
     return cv.toDataURL("image/jpeg",0.8).split(",")[1];
   }catch(e){return null;}}
 
-function sys(){return sys0()+(LIBON?LIBSYS:(LIBNF?LIBNONE:""))+" ممكن الطالب يبعت صورة لمسألة أو صفحة من الكتاب: اقرا اللي في الصورة وساعده فيه، ولو الصورة مش واضحة قوله يصورها تاني. خلي الرد مختصر ومباشر (حوالي ٤ إلى ٨ سطور) إلا لو الطالب طلب شرح مفصل أو حل مسألة خطوة خطوة."}
+function sys(){return sys0()+scopeSys()+(LIBON?LIBSYS:(LIBNF?LIBNONE:""))+" ممكن الطالب يبعت صورة لمسألة أو صفحة من الكتاب: اقرا اللي في الصورة وساعده فيه، ولو الصورة مش واضحة قوله يصورها تاني. خلي الرد مختصر ومباشر (حوالي ٤ إلى ٨ سطور) إلا لو الطالب طلب شرح مفصل أو حل مسألة خطوة خطوة."}
 function sys0(){
   const base="انت مساعد ذكاء اصطناعي ودود جوه تطبيق «مساعد المذاكرة» (تصميم محمد ميمي عطاالله)، بيستخدمه طلبة الفرقة الرابعة كلية التجارة قسم إدارة الأعمال (شعبة عربي) جامعة كفر الشيخ. رد بالعامية المصرية البسيطة وبأسلوب صديق، في نقاط قصيرة وواضحة. ابدأ الإجابة على طول من غير ترحيب ولا مقدمة، ومتستخدمش رموز ماركداون (لا نجوم ولا # ولا ```). لو مش متأكد من معلومة قول كده ومتألفش. "+(NAME?"اسم المستخدم: "+NAME+". ناديه بيه أحيانًا بس مش في كل رد. ":"")+"انت مش بتقدر تنتج أو تعدل صور. لو حد طلب تعديل صورة قوله إن التطبيق فيه أزرار تعديل بسيطة (تدوير، إضاءة، تباين، أبيض وأسود، وضع المستند) بتظهر تحت الصورة بعد ما يرفعها بزرار ✏️ تعديل، وإنك تقدر تقرا الصورة وتشرحها بس.";
   if(SUBJECT==="عام")return base+" المستخدم مختارش مادة، فجاوب على أي سؤال في أي موضوع بحرية (مذاكرة، شغل، برمجة، لغات، حياة يومية وغيره). لو السؤال حسابي حله خطوة خطوة. المواد الستة المتاحة في التطبيق: "+SUBJ.slice(1).join("، ")+".";
@@ -792,7 +850,7 @@ $("wname").addEventListener("keydown",e=>{if(e.key==="Enter"&&!$("wgo").disabled
 $("wgo").onclick=()=>{const v=cleanName($("wname").value);if(v.length<2)return;const first=!NAME;NAME=v;localStorage.setItem("nm2",v);$("welcome").hidden=true;$("whoami").textContent="اسمك: "+NAME;if(first){greet();}else{add("تمام، هناديك "+NAME+" 👍","b");}};
 $("wno").onclick=()=>{$("welcome").hidden=true;};
 $("chgname").onclick=()=>{$("about").hidden=true;showWelcome();};
-setTimeout(()=>{try{libPrefetch();}catch(e){}},900);
+setTimeout(()=>{try{libPrefetch();}catch(e){}try{scopeRender();}catch(e){}},900);
 $("whoami").textContent=NAME?"اسمك: "+NAME:"";
 if(NAME)greet();else showWelcome();
 /* ===== تعديل الصورة (على الموبايل، من غير إنترنت) ===== */
