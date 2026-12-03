@@ -187,7 +187,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <p>الفرقة الرابعة، قسم إدارة الأعمال، جامعة كفر الشيخ</p>
   <p class="sm">ذكاء اصطناعي مفتوح، ومعاه وضع المذاكرة للفرقة الرابعة</p>
   <p class="sm" id="whoami"></p><button id="chgname">تغيير الاسم</button>
-  <div id="ver">الإصدار 1.17</div></div></div>
+  <div id="ver">الإصدار 1.18</div></div></div>
 <div id="chips"></div>
 <div id="scopebar" hidden><button id="scopebtn">📋 مقرر المادة</button></div>
 <div id="keybox">
@@ -530,9 +530,9 @@ function addUserVoice(txt,url,dur,lv,img){
   row.appendChild(b);row.appendChild(w);row.appendChild(t);d.appendChild(row);
   if(txt){const x=document.createElement("div");x.className="vtext";x.textContent=txt;d.appendChild(x);}
   try{
-    const a=new Audio(url);a.preload="metadata";d._audio=a;
+    const a=new Audio(url);a.preload="metadata";d._audio=a;ALLAUD.push(a);
     const fill=p=>{const k=Math.round(bars.length*Math.max(0,Math.min(1,p||0)));for(let i=0;i<bars.length;i++)bars[i].className=i<k?"on":"";};
-    b.onclick=()=>{try{if(a.paused){const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{});}else{a.pause();}}catch(e){}};
+    b.onclick=()=>{try{if(a.paused){pauseOthers(a);const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{});}else{a.pause();}}catch(e){}};
     a.onplay=()=>{b.innerHTML=SVG_PAUSE;};
     a.onpause=()=>{b.innerHTML=SVG_PLAY;};
     a.onended=()=>{b.innerHTML=SVG_PLAY;fill(0);t.textContent=fmtT(dur||0);};
@@ -1272,10 +1272,12 @@ $("send").onclick=async()=>{const m=$("send").dataset.m;
 /* ===== الرد بالصوت ===== */
 let RMODE=localStorage.getItem("rmode")||"txt",SPKWARN=0;
 function pickVoice(){try{const vs=window.speechSynthesis?speechSynthesis.getVoices():[];const ar=(vs||[]).filter(v=>/^ar/i.test(v.lang));return ar.find(v=>/ar[-_]EG/i.test(v.lang))||ar[0]||null;}catch(e){return null;}}
-function stopSpeak(){try{speechSynthesis.cancel();}catch(e){}try{if(TTSA){TTSA.pause();TTSA=null;}}catch(e){}try{$("spkstop").hidden=true;}catch(e){}}
+function stopSpeak(){try{speechSynthesis.cancel();}catch(e){}for(let i=0;i<ALLAUD.length;i++){try{ALLAUD[i].pause();}catch(e){}}try{$("spkstop").hidden=true;}catch(e){}}
 function setRMode(m){RMODE=m;try{localStorage.setItem("rmode",m);}catch(e){}
   $("rmtxt").className=m==="txt"?"on":"";$("rmaud").className=m==="aud"?"on":"";
   if(m==="txt")stopSpeak();}
+const ALLAUD=[];
+function pauseOthers(a){for(let i=0;i<ALLAUD.length;i++){const o=ALLAUD[i];if(o&&o!==a){try{o.pause();}catch(e){}}}}
 function attachVoiceRow(d,url,dur){
   const row=document.createElement("div");row.className="vrow";
   const b=document.createElement("button");b.type="button";b.className="vplay";b.innerHTML=SVG_PLAY;b.setAttribute("aria-label","شغّل الرد");
@@ -1283,9 +1285,9 @@ function attachVoiceRow(d,url,dur){
   for(let i=0;i<N;i++){const e=document.createElement("i");e.style.height="6px";w.appendChild(e);bars.push(e);}
   const t=document.createElement("span");t.className="vdur";t.textContent=fmtT(dur||0);
   row.appendChild(b);row.appendChild(w);row.appendChild(t);d.appendChild(row);
-  const a=new Audio(url);a.preload="metadata";d._audio=a;
+  const a=new Audio(url);a.preload="metadata";d._audio=a;ALLAUD.push(a);
   const fill=p=>{const k=Math.round(bars.length*Math.max(0,Math.min(1,p||0)));for(let i=0;i<bars.length;i++)bars[i].className=i<k?"on":"";};
-  b.onclick=()=>{try{if(a.paused){const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{});}else{a.pause();}}catch(e){}};
+  b.onclick=()=>{try{if(a.paused){pauseOthers(a);const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{});}else{a.pause();}}catch(e){}};
   a.onplay=()=>{b.innerHTML=SVG_PAUSE;};
   a.onpause=()=>{b.innerHTML=SVG_PLAY;};
   a.onended=()=>{b.innerHTML=SVG_PLAY;fill(0);t.textContent=fmtT(dur||0);};
@@ -1294,30 +1296,22 @@ function attachVoiceRow(d,url,dur){
   a.onerror=()=>{b.innerHTML=SVG_PLAY;};
   return a;
 }
-let TTSA=null,TTSREQ=0;
+let TTSREQ=0;
 async function speakAns(txt,bub){
   if(RMODE!=="aud")return;
   if(/\|/.test(txt))return;
   const say=String(txt).replace(/\s+/g," ").trim().slice(0,700);
   if(!say)return;
-  stopSpeak();
   const id=++TTSREQ;
-  $("spkstop").hidden=false;
   try{
     const r=await fetch(PROXY_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"tts",text:say})});
     const j=await r.json();
     if(id!==TTSREQ)return;
     if(j&&j.ok&&j.audio){
       const url="data:"+(j.mime||"audio/wav")+";base64,"+j.audio;
-      TTSA=bub?attachVoiceRow(bub,url,0):new Audio(url);
-      const pr=TTSA.play();if(pr&&pr.catch)pr.catch(()=>{});
-      TTSA.onended=()=>{$("spkstop").hidden=true;};
-      return;
+      attachVoiceRow(bub||document.createElement("div"),url,0);
     }
   }catch(e){}
-  if(id!==TTSREQ)return;
-  $("spkstop").hidden=true;
-  fallbackSpeak(say);
 }
 function fallbackSpeak(txt){
   if(!window.speechSynthesis)return;
