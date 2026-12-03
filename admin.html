@@ -1,1 +1,346 @@
+// سجل استخدام بوت المذاكرة + صفحة الأدمن. مفصول عن سكربت Gemini.
+var ADMIN_KEY = 'fLGPXhl3IDDYhQfzvfhVn0yu8lFkKj_C';   // سر صفحة الأدمن. متشاركوش مع حد.
+var SHEET_NAME = 'log';
+var FOLDER_NAME = 'study-bot-photos';
+var MAX_Q = 500;          // أقصى طول للسؤال
+var MAX_ROWS = 20000;     // أقصى عدد صفوف
+var MAX_IMAGES = 3000;    // أقصى عدد صور
+var MAX_B64 = 3000000;    // أقصى حجم للصورة (base64)
+var TZ = 'Africa/Cairo';
+var ICON_URL = 'https://mohamedmemyatallah2006-cpu.github.io/study-bot/IMG-20261203-WA0052.jpg';   // لينك صورة الأيقونة (PNG عام)
 
+function props_() { return PropertiesService.getScriptProperties(); }
+
+function getSheet_() {
+  var id = props_().getProperty('SHEET_ID');
+  var ss;
+  if (id) { ss = SpreadsheetApp.openById(id); }
+  else { ss = SpreadsheetApp.create('study-bot-usage'); props_().setProperty('SHEET_ID', ss.getId()); }
+  var sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) {
+    sh = ss.getSheets()[0];
+    sh.setName(SHEET_NAME);
+    sh.appendRow(['time', 'visitor', 'subject', 'type', 'question', 'link']);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function getFolder_() {
+  var id = props_().getProperty('FOLDER_ID');
+  if (id) { return DriveApp.getFolderById(id); }
+  var f = DriveApp.createFolder(FOLDER_NAME);
+  props_().setProperty('FOLDER_ID', f.getId());
+  return f;
+}
+
+// شغّل الدالة دي مرة واحدة: بتعمل الشيت وفولدر الصور وبتطلب الصلاحيات
+function setup() { getSheet_(); getFolder_(); }
+
+function doPost(e) {
+  try {
+    var d = JSON.parse(e.postData.contents);
+    var v = String(d.sid || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+    var s = String(d.subj || '').slice(0, 60);
+    var q = String(d.q || '').slice(0, MAX_Q);
+    var img = String(d.img || '');
+    if (!v || (!q && !img)) return json_({ ok: false });
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      var sh = getSheet_();
+      if (sh.getLastRow() >= MAX_ROWS) return json_({ ok: false });
+      var type = 'text', link = '';
+      var n = Number(props_().getProperty('IMG_N') || 0);
+      if (img && img.length <= MAX_B64 && n < MAX_IMAGES) {
+        var bytes = Utilities.base64Decode(img);
+        // لازم تبقى JPEG فعلاً (FF D8)
+        if (bytes.length > 4 && bytes[0] === -1 && bytes[1] === -40) {
+          var now = new Date();
+          var name = Utilities.formatDate(now, TZ, 'yyyyMMdd-HHmmss') + '-' + v.slice(0, 4) + '.jpg';
+          var file = getFolder_().createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
+          link = file.getUrl();
+          type = 'image';
+          props_().setProperty('IMG_N', String(n + 1));
+        }
+      }
+      // لو السؤال بيبدأ بـ [اسم] نكتب الاسم في العمود التاني بدل الكود العشوائي
+      var who = v;
+      var m = /^\s*\[([^\]]{1,40})\]/.exec(q);
+      if (m && m[1].trim()) who = m[1].trim();
+      sh.appendRow([new Date(), who, s, type, q, link]);
+    } finally { lock.releaseLock(); }
+    return json_({ ok: true });
+  } catch (err) { return json_({ ok: false }); }
+}
+
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  var k = p.k || '';
+  if (k !== ADMIN_KEY) return json_({ ok: true, msg: 'OK' });
+  if (String(p.f || '') === 'json') return dataJson_();
+  var out = HtmlService.createHtmlOutput(page_())
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setTitle('أدمن بوت المذاكرة');
+  try { out.addMetaTag('theme-color', '#0b0e14'); } catch (err0) {}
+  try {
+    if (ICON_URL) out.setFaviconUrl(ICON_URL);
+  } catch (err) {}
+  return out;
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// نفس بيانات الصفحة، بس JSON عشان الصفحة اللي على GitHub تقراها
+function dataJson_() {
+  var sh = getSheet_();
+  var n = Math.max(0, sh.getLastRow() - 1);
+  var now = new Date();
+  var today = dayKey_(now);
+  var RECENT = 100;   // آخر كام صف نقراه للأسئلة
+  var PER = 20;       // أقصى عدد أسئلة لكل شخص في الرد
+  var people = {}, order = [], imgs = 0;
+
+  if (n > 0) {
+    var all = sh.getRange(2, 1, n, 4).getValues();
+    for (var i = 0; i < all.length; i++) {
+      var nm = String(all[i][1] || '').trim() || 'زائر';
+      var t = all[i][0] instanceof Date ? all[i][0] : new Date(all[i][0]);
+      if (isNaN(t.getTime())) t = new Date(0);
+      if (!people[nm]) { people[nm] = { c: 0, last: t }; order.push(nm); }
+      people[nm].c++;
+      if (t > people[nm].last) people[nm].last = t;
+      if (String(all[i][3]) === 'image') imgs++;
+    }
+  }
+
+  var qs = {};
+  if (n > 0) {
+    var take = Math.min(n, RECENT);
+    var rec = sh.getRange(n + 2 - take, 1, take, 6).getValues();
+    for (var j = rec.length - 1; j >= 0; j--) {
+      var r = rec[j];
+      var name2 = String(r[1] || '').trim() || 'زائر';
+      var tt = r[0] instanceof Date ? r[0] : new Date(r[0]);
+      if (isNaN(tt.getTime())) tt = new Date(0);
+      if (!qs[name2]) qs[name2] = [];
+      qs[name2].push({ t: tt, s: r[2], ty: r[3], q: r[4], l: r[5] });
+    }
+  }
+
+  order.sort(function (a, b) { return people[b].last - people[a].last; });
+
+  var out = [];
+  for (var z = 0; z < order.length; z++) {
+    var nm2 = order[z];
+    var pp = people[nm2];
+    var list = (qs[nm2] || []).slice(0, PER);
+    var qlist = [];
+    for (var y = 0; y < list.length; y++) {
+      var it = list[y];
+      qlist.push({
+        t: clock_(it.t),
+        ts: it.t.getTime(),
+        d: dayKey_(it.t) === today ? '' : shortDay_(it.t),
+        s: String(it.s || ''),
+        img: String(it.ty) === 'image',
+        q: String(it.q || '').replace(/^\s*\[[^\]]{1,40}\]\s*/, ''),
+        l: /^https:\/\//.test(String(it.l || '')) ? String(it.l) : ''
+      });
+    }
+    out.push({
+      name: nm2,
+      count: pp.c,
+      last: clock_(pp.last),
+      lastTs: pp.last.getTime(),
+      lastDay: dayKey_(pp.last) === today ? '' : shortDay_(pp.last),
+      qs: qlist
+    });
+  }
+
+  return json_({
+    ok: true,
+    updated: clock_(now),
+    totals: { people: order.length, questions: n, images: imgs },
+    caps: { recent: RECENT, perPerson: PER },
+    people: out
+  });
+}
+function esc_(t) {
+  return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function fileId_(link) {
+  var m = /\/d\/([^\/?]+)/.exec(link || '');
+  return m ? m[1] : '';
+}
+function thumb_(link) {
+  var id = fileId_(link);
+  if (!id) return '';
+  try {
+    var b = DriveApp.getFileById(id).getThumbnail();
+    if (b) return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
+  } catch (err) {}
+  return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w400';
+}
+
+// أرقام عربية هندية: ٤:٤٢ م
+function ar_(n) {
+  return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.charAt(Number(d)); });
+}
+function clock_(d) {
+  if (!(d instanceof Date) || isNaN(d.getTime())) return '—';
+  var s = Utilities.formatDate(d, TZ, 'HH:mm');
+  var h = Number(s.slice(0, 2));
+  var h12 = h % 12; if (h12 === 0) h12 = 12;
+  return ar_(h12) + ':' + ar_(s.slice(3, 5)) + ' ' + (h < 12 ? 'ص' : 'م');
+}
+function dayKey_(d) { return Utilities.formatDate(d, TZ, 'yyyy-MM-dd'); }
+function shortDay_(d) {
+  if (!(d instanceof Date) || isNaN(d.getTime())) return '';
+  var p = Utilities.formatDate(d, TZ, 'dd/MM').split('/');
+  return ar_(Number(p[0])) + '/' + ar_(Number(p[1]));
+}
+
+function page_() {
+  var sh = getSheet_();
+  var n = Math.max(0, sh.getLastRow() - 1);
+  var now = new Date();
+  var today = dayKey_(now);
+  var AV = ['#8fd0ff', '#9ee6a8', '#f7c9a4', '#c9b8ff', '#ffc2d1', '#a6e3dc'];
+  var RECENT = 100;   // الأسئلة اللي بتتعرض (الأحدث بس) عشان الصفحة تفضل سريعة
+  var THUMBS = 8;     // أقصى عدد صور بتتحول لمصغّرات في المرة الواحدة
+
+  var people = {}, order = [], imgs = 0;
+
+  if (n > 0) {
+    // عمودين بس لكل الصفوف: الوقت والاسم. كفاية للإحصائيات وآخر سؤال لكل واحد.
+    var all = sh.getRange(2, 1, n, 4).getValues();
+    for (var i = 0; i < all.length; i++) {
+      var nm = String(all[i][1] || '').trim() || 'زائر';
+      var t = all[i][0] instanceof Date ? all[i][0] : new Date(all[i][0]);
+      if (isNaN(t.getTime())) t = new Date(0);
+      if (!people[nm]) { people[nm] = { c: 0, last: t }; order.push(nm); }
+      people[nm].c++;
+      if (t > people[nm].last) people[nm].last = t;
+      if (String(all[i][3]) === 'image') imgs++;
+    }
+  }
+
+  // آخر ١٠٠ صف بس للأسئلة نفسها (الأحدث في الآخر)
+  var qs = {};
+  if (n > 0) {
+    var take = Math.min(n, RECENT);
+    var rec = sh.getRange(n + 2 - take, 1, take, 6).getValues();
+    for (var j = rec.length - 1; j >= 0; j--) {
+      var r = rec[j];
+      var name2 = String(r[1] || '').trim() || 'زائر';
+      if (!qs[name2]) qs[name2] = [];
+      qs[name2].push({ t: r[0] instanceof Date ? r[0] : new Date(r[0]), s: r[2], ty: r[3], q: r[4], l: r[5] });
+    }
+  }
+
+  order.sort(function (a, b) { return people[b].last - people[a].last; });
+
+  var css = '*{box-sizing:border-box}' +
+    'html,body{margin:0;background:#0b0e14;color:#e8ecf4}' +
+    'body{padding:14px 12px 26px;max-width:560px;margin:0 auto;font-family:"Cairo",system-ui,-apple-system,Tahoma,Arial,sans-serif;line-height:1.5;-webkit-text-size-adjust:100%}' +
+    '.top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:2px 2px 14px}' +
+    '.ttl{font-size:22px;font-weight:800;margin:0}' +
+    '.sub{font-size:12px;color:#8b93a7;margin-top:2px}' +
+    '.me{width:36px;height:36px;border-radius:50%;background:#16233a;color:#7bc8ff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex:0 0 auto}' +
+    '.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}' +
+    '.stat{background:#131822;border:1px solid #1f2733;border-radius:14px;padding:10px 6px;text-align:center}' +
+    '.stat .lbl{font-size:11px;color:#8b93a7}' +
+    '.stat .num{font-size:22px;font-weight:700;color:#fff;margin-top:2px;font-variant-numeric:tabular-nums}' +
+    '.h2row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px 8px}' +
+    '.h2row h2{font-size:15px;font-weight:700;margin:0}' +
+    '.h2row .hint{font-size:10.5px;color:#6f7789}' +
+    '.pcard{background:#131822;border:1px solid #1f2733;border-radius:16px;padding:12px;margin-bottom:12px}' +
+    '.phead{display:flex;align-items:center;gap:10px;cursor:pointer}' +
+    '.av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;color:#0b0e14;flex:0 0 auto}' +
+    '.pmeta{flex:1 1 auto;min-width:0}' +
+    '.pname{font-size:16px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.plast{font-size:11px;color:#8b93a7;margin-top:1px}' +
+    '.pill{background:#182a45;color:#7bc8ff;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600;white-space:nowrap;flex:0 0 auto}' +
+    '.hr{height:1px;background:#1f2733;margin:10px 0 0}' +
+    '.q{padding:10px 0;border-bottom:1px solid #1a2130}' +
+    '.q:last-child{border-bottom:0;padding-bottom:2px}' +
+    '.qm{font-size:11px;color:#8b93a7;display:flex;flex-wrap:wrap;align-items:center;gap:6px}' +
+    '.qt{font-size:14px;color:#e8ecf4;margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}' +
+    '.imgpill{background:#1d3527;color:#9ee6a8;border-radius:999px;padding:1px 7px;font-size:10px;font-weight:600}' +
+    '.thumb{display:block;max-width:210px;max-height:150px;border-radius:10px;border:1px solid #1f2733;margin-top:7px}' +
+    '.plink{display:inline-block;font-size:11px;color:#7bc8ff;text-decoration:none;margin-top:5px}' +
+    '.extra{display:none}' +
+    '.pcard.open .extra{display:block}' +
+    '.more{display:block;width:100%;background:none;border:0;color:#7bc8ff;font-family:inherit;font-size:12.5px;font-weight:600;padding:11px 0 2px;cursor:pointer;text-align:center}' +
+    '.foot{color:#5c6478;font-size:10.5px;text-align:center;margin-top:16px}' +
+    '.empty{background:#131822;border:1px solid #1f2733;border-radius:16px;padding:18px;text-align:center;color:#8b93a7;font-size:13px}';
+
+  var h = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+    '<meta name="color-scheme" content="dark">' +
+    '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
+    '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">' +
+    '<style>' + css + '</style></head><body>';
+
+  h += '<div class="top"><div><div class="ttl">لوحة الأدمن</div><div class="sub">بوت المذاكرة</div></div><div class="me">ب</div></div>';
+
+  h += '<div class="stats">' +
+    '<div class="stat"><div class="lbl">ناس</div><div class="num">' + ar_(order.length) + '</div></div>' +
+    '<div class="stat"><div class="lbl">أسئلة</div><div class="num">' + ar_(n) + '</div></div>' +
+    '<div class="stat"><div class="lbl">صور</div><div class="num">' + ar_(imgs) + '</div></div>' +
+    '</div>';
+
+  h += '<div class="h2row"><h2>الناس</h2><div class="hint">اضغط على أي حد تشوف باقي أسئلته</div></div>';
+
+  if (!order.length) {
+    h += '<div class="empty">مفيش أسئلة لسه.</div>';
+  }
+
+  var budget = THUMBS;
+  order.forEach(function (nm, idx) {
+    var p = people[nm];
+    var letter = nm.charAt(0);
+    var cnt = p.c === 1 ? 'سؤال واحد' : (p.c === 2 ? 'سؤالين' : ar_(p.c) + ' أسئلة');
+    var last = clock_(p.last) + (dayKey_(p.last) === today ? '' : ' · ' + shortDay_(p.last));
+    var list = qs[nm] || [];
+    var rest = Math.max(0, list.length - 3);
+    var more = rest === 1 ? 'شوف السؤال الباقي' : 'شوف الـ ' + ar_(rest) + ' الباقيين';
+
+    h += '<div class="pcard"><div class="phead" onclick="hdr(this)">' +
+      '<div class="av" style="background:' + AV[idx % AV.length] + '">' + esc_(letter) + '</div>' +
+      '<div class="pmeta"><div class="pname">' + esc_(nm) + '</div><div class="plast">آخر سؤال ' + esc_(last) + '</div></div>' +
+      '<div class="pill">' + cnt + '</div>' +
+      '</div><div class="hr"></div>';
+
+    if (!list.length) {
+      h += '<div class="q"><div class="qm">أسئلته أقدم من آخر ' + ar_(RECENT) + ' سؤال</div></div>';
+    }
+
+    list.forEach(function (it, qi) {
+      var txt = String(it.q || '').replace(/^\s*\[[^\]]{1,40}\]\s*/, '');
+      var meta = clock_(it.t) + (dayKey_(it.t) === today ? '' : ' · ' + shortDay_(it.t));
+      if (it.s) meta += ' · ' + esc_(it.s);
+      h += '<div class="q' + (qi >= 3 ? ' extra' : '') + '">' +
+        '<div class="qm"><span>' + esc_(meta) + '</span>' +
+        (String(it.ty) === 'image' ? '<span class="imgpill">صورة</span>' : '') +
+        '</div><div class="qt">' + esc_(txt) + '</div>';
+      var link = String(it.l || '');
+      if (String(it.ty) === 'image' && /^https:\/\//.test(link)) {
+        var src = '';
+        if (budget > 0) { src = thumb_(link); budget--; }
+        if (src) h += '<a href="' + esc_(link) + '" target="_blank" rel="noopener"><img class="thumb" src="' + esc_(src) + '" alt="صورة السؤال" onerror="this.style.display=\'none\'"></a>';
+        else h += '<a class="plink" href="' + esc_(link) + '" target="_blank" rel="noopener">افتح الصورة</a>';
+      }
+      h += '</div>';
+    });
+
+    if (rest > 0) h += '<button class="more" type="button" data-t="' + esc_(more) + '" onclick="tg(this)">' + esc_(more) + '</button>';
+    h += '</div>';
+  });
+
+  h += '<div class="foot">آخر تحديث ' + esc_(clock_(now)) + ' · بيتم عرض آخر ' + ar_(RECENT) + ' سؤال</div>';
+  h += '<script>function tg(b){var c=b.parentNode;var on=c.className.indexOf("open")<0;c.className=on?"pcard open":"pcard";b.textContent=on?"اقفل":b.getAttribute("data-t");}function hdr(h){var c=h.parentNode;var b=c.querySelector(".more");if(b)tg(b);}</script>';
+  return h + '</body></html>';
+}
