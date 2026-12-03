@@ -167,7 +167,7 @@ const SCOPE={
 "بحوث العمليات (السمبلكس)":"البرمجة الخطية، الرسم البياني، السمبلكس، النقل والتخصيص، شبكات الأعمال PERT/CPM، نظرية القرارات",
 "نظم المعلومات الإدارية":"أنواع النظم (TPS, MIS, DSS, ESS)، مستويات الإدارة، قواعد البيانات، الشبكات، التجارة الإلكترونية، أمن المعلومات"};
 let SUBJECT=localStorage.getItem("sj");if(!SUBJ.includes(SUBJECT))SUBJECT=SUBJ[0];
-let NAME=(localStorage.getItem("nm")||"").trim();
+let NAME=(localStorage.getItem("nm2")||"").trim();
 function cleanName(v){return String(v||"").replace(/[^\p{L}\p{N} ]/gu,"").replace(/\s+/g," ").trim().slice(0,30);}
 function setSubject(n){SUBJECT=n;localStorage.setItem("sj",n);document.querySelectorAll("#chips button").forEach(x=>x.className=x.dataset.s===n?"on":"");const o=document.querySelector("#chips button.on");if(o)o.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});history=[];}
 SUBJ.forEach(n=>{const b=document.createElement("button");b.textContent=n==="عام"?"🌐 عام":n;b.dataset.s=n;if(n===SUBJECT)b.className="on";b.onclick=()=>setSubject(n);$("chips").appendChild(b);});
@@ -563,7 +563,7 @@ function addSwitch(w,name){
 function showWelcome(){const w=$("welcome");$("wname").value=NAME;$("wgo").disabled=cleanName(NAME).length<2;$("wno").hidden=!NAME;w.hidden=false;setTimeout(()=>{try{$("wname").focus();}catch(e){}},100);}
 $("wname").oninput=()=>{$("wgo").disabled=cleanName($("wname").value).length<2;};
 $("wname").addEventListener("keydown",e=>{if(e.key==="Enter"&&!$("wgo").disabled){e.preventDefault();$("wgo").click();}});
-$("wgo").onclick=()=>{const v=cleanName($("wname").value);if(v.length<2)return;const first=!NAME;NAME=v;localStorage.setItem("nm",v);$("welcome").hidden=true;$("whoami").textContent="اسمك: "+NAME;if(first){greet();}else{add("تمام، هناديك "+NAME+" 👍","b");}};
+$("wgo").onclick=()=>{const v=cleanName($("wname").value);if(v.length<2)return;const first=!NAME;NAME=v;localStorage.setItem("nm2",v);$("welcome").hidden=true;$("whoami").textContent="اسمك: "+NAME;if(first){greet();}else{add("تمام، هناديك "+NAME+" 👍","b");}};
 $("wno").onclick=()=>{$("welcome").hidden=true;};
 $("chgname").onclick=()=>{$("about").hidden=true;showWelcome();};
 $("whoami").textContent=NAME?"اسمك: "+NAME:"";
