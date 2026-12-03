@@ -187,7 +187,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <p>الفرقة الرابعة، قسم إدارة الأعمال، جامعة كفر الشيخ</p>
   <p class="sm">ذكاء اصطناعي مفتوح، ومعاه وضع المذاكرة للفرقة الرابعة</p>
   <p class="sm" id="whoami"></p><button id="chgname">تغيير الاسم</button>
-  <div id="ver">الإصدار 1.16</div></div></div>
+  <div id="ver">الإصدار 1.16.1</div></div></div>
 <div id="chips"></div>
 <div id="scopebar" hidden><button id="scopebtn">📋 مقرر المادة</button></div>
 <div id="keybox">
@@ -306,19 +306,22 @@ const ARD={"٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"
 function nkey(s){return String(s).normalize("NFKC").toLowerCase().replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[٠-٩۰-۹]/g,c=>ARD[c]||c);}
 function stem(t){return t.replace(/^(وال|بال|كال|فال|ال|لل)/,"");}
 function ntok(t){return stem(nkey(t));}
+const HEADRE=/^(اولا|ثانيا|ثالثا|رابعا|خامسا|سادسا|سابعا|ثامنا|تاسعا|عاشرا|الفصل|الباب|مقدمه|تعريف|ملاحظه|مثال|تمرين|خطوات)\s*:/;
 const STOPW=new Set(("من في علي الي عن ما ماذا هو هي هل كيف ان او ثم هذا هذه ذلك تلك التي الذي اشرح اشرحلي اشرحلى لخص وضح ايه ايش يعني كان كانت يكون بين جميع كل مع قبل بعد لو لا انا ازاي اذكر عدد اكتب فيه دي ده دا اللي عاوز عايز محتاج ممكن قولي هات بتاع زي لما اذا اي انه انها وما وهو وهي كما حتي عند عنده لكن او ام قد لم لن عرف عاوزة عايزة").split(" ").map(ntok));
 const SYN={"ايزو":" iso ","سوات":" swot ","سوت":" swot ","بي سي جي":" bcg ","بورتر":" بورتر porter ","دمينج":" ديمنج ","ديمنغ":" ديمنج ","ديمنق":" ديمنج ","تويوتا":" تويوتا ","كايزن":" كايزن "};
 function ntoks(s){s=String(s).replace(/ايزو|سوات|سوت|دمينج|ديمنغ|ديمنق|بي سي جي|بورتر/g,m=>SYN[m]||m);s=nkey(s);s=s.replace(/([\u0621-\u064A])([a-z0-9])/g,"$1 $2").replace(/([a-z0-9])([\u0621-\u064A])/g,"$1 $2");return s.split(/[^\u0621-\u064Aa-z0-9]+/).map(stem).filter(t=>t.length>=2&&!STOPW.has(t));}
 function feats(toks){const f=new Map();for(const t of toks){f.set(t,(f.get(t)||0)+1);if(t.length>=5){const k="~"+t.slice(0,4);f.set(k,(f.get(k)||0)+0.5);}}return f;}
 function libBuild(d){const N=d.c.length,df=new Map(),docs=[];let tl=0;
-  for(const [p,t] of d.c){const toks=ntoks(t),f=feats(toks);docs.push({p,t,f,len:toks.length||1});tl+=toks.length||1;for(const k of f.keys())df.set(k,(df.get(k)||0)+1);}
+  for(const [p,t] of d.c){const toks=ntoks(t),f=feats(toks);docs.push({p,t,f,len:toks.length||1,head:HEADRE.test(nkey(t).slice(0,60).trim())});tl+=toks.length||1;for(const k of f.keys())df.set(k,(df.get(k)||0)+1);}
   return {docs,df,N,avg:tl/N,tables:d.tables||[]};}
 function libFind(L,q,n){const qt=ntoks(q);if(!qt.length)return [];
   const absent=qt.filter(t=>t.length>=3&&!/^[0-9]+$/.test(t)&&L.df.get(t)===undefined);
   const qf=feats(qt);const k1=1.2,b=0.75;let res=[];
-  for(const d of L.docs){let s=0,hit=0,dist=0;
+  for(let di=0;di<L.docs.length;di++){const d=L.docs[di];let s=0,hit=0,dist=0;
     for(const [k,w] of qf){const tf=d.f.get(k);if(!tf)continue;const df=L.df.get(k),idf=Math.log(1+(L.N-df+0.5)/(df+0.5));s+=(k[0]==="~"?0.6:1)*idf*tf*(k1+1)/(tf+k1*(1-b+b*d.len/L.avg));if(k[0]!=="~"){hit++;if(df<=L.N*0.06)dist++;}}
-    if(s>0)res.push({s,hit,dist,d});}
+    if(s>0){let hb=1;const first=nkey(d.t).slice(0,60);
+      for(const t of qt){if(t.length>=4&&first.indexOf(nkey(t))>=0){hb=d.head?5:1.4;break;}}
+      res.push({s:s*hb,hit,dist,d,i:di});}}
   res.sort((a,b)=>b.s-a.s);
   const need=qt.length>=3?2:1;
   return res.filter(r=>(r.hit>=need||r.s>=6)&&(!absent.length||r.dist>0)).slice(0,n);}
@@ -402,13 +405,17 @@ async function libAsk(t){
     if(inS.length)hits=inS;else off=1;
     if(sc.kw)for(const k of sc.kw){if(t.indexOf(k)>=0){off=1;break;}}}
   hits=hits.slice(0,4);
-  let ctx="",tot=0;for(const h of hits){const part="\n[ص "+h.d.p+"] "+h.d.t;if(tot+part.length>1800&&tot>0)break;ctx+=part;tot+=part.length;}
+  if(hits.length&&hits[0].i!=null){const t0=hits[0],ex=[];
+    for(let k=1;k<=2;k++){const nb=L.docs[t0.i+k];if(!nb)break;if(nb.p>t0.d.p+1)break;if(hits.some(h=>h.d===nb))continue;ex.push({s:0,hit:0,d:nb,i:t0.i+k});}
+    if(ex.length)hits=[hits[0]].concat(ex,hits.slice(1));}
+  let ctx="",tot=0;for(const h of hits){const part="\n[ص "+h.d.p+"] "+h.d.t;if(tot+part.length>2200&&tot>0)break;ctx+=part;tot+=part.length;}
   const tb=(L.tables||[]);let tp=hits[0].d.p;
   const th=hits.filter(h=>tb.indexOf(h.d.p)>=0)[0];if(th&&mathish(t))tp=th.d.p;
   const pre=off?"\n\n(المقتطفات دي من جزء ملغي من المقرر)":(dropped?"\n\n(في مقتطفات اتشالت لأنها من جزء ملغي من المقرر)":"");
   return {ctx:"\n\n--- مقتطفات من كتاب "+SUBJECT+" ---"+ctx+pre,page:tp,tbl:tb.indexOf(tp)>=0,off:off};}
 function mathish(t){return /[0-9\u0660-\u0669]/.test(t)&&((t.match(/[=\u2264\u2265<>+\-\u00d7\u00f7]/g)||[]).length>=2);}
 const MATHHINT="(المطلوب: حل كامل لحد الحل الأمثل. اكتب كل جدول سمبلكس كصفوف منفصلة وبين الأعمدة | : الأساس | Cj | س | ص | متغير فائض | الكمية، وتحت كل جدول صف Zj وصف Cj-Zj. حدد المتغير الداخل والخارج، وكرر لحد ما كل Cj-Zj أصغر من أو يساوي صفر، وبعدها اكتب الحل الأمثل وقيمة Z. متختصرش ومتوقفش قبل النتيجة النهائية.)";
+const SIMPLEXHINT="(المطلوب شرح طريقة السمبلكس نفسها بالتفصيل: اكتب شكل جدول السمبلكس بأعمدته: الأساس | Cj | س | ص | متغير فائض | الكمية، واشرح المتغيرات الأساسية وغير الأساسية، وإزاي تختار المتغير الداخل (أكبر قيمة موجبة في Cj-Zj في حالة التعظيم) والمتغير الخارج (أصغر نسبة قسمة على عمود المفتاح)، وإيه هو المفتاح، وقاعدة التوقف. وبعد الشرح حل مثال صغير بالأرقام بجدولين على الأقل بالرموز س، ص، Z لحد الحل الأمثل.)";
 function fitBudget(){const sl=sys().length;let tot=sl+history.reduce((a,h)=>a+((h.parts[0]&&h.parts[0].text)||"").length,0);
   while(tot>7400&&history.length>1){const h=history.shift();tot-=((h.parts[0]&&h.parts[0].text)||"").length;while(history.length>1&&history[0].role!=="user"){const g=history.shift();tot-=((g.parts[0]&&g.parts[0].text)||"").length;}}}
 
@@ -1072,6 +1079,7 @@ async function send(){
       if(lr.tbl){const pi=await pageImg(SUBJECT,lr.page);if(pi){if(im)PGN=1;ent.parts=[{text:ent.parts[0].text},{inlineData:{mimeType:"image/jpeg",data:pi}}];}}
     }}catch(e){}}
   if(MATHQ)ent.parts[0].text+="\n\n"+MATHHINT;
+  if(!MATHQ&&!drawKind(t)&&/سمبلكس|simplex/i.test(t))ent.parts[0].text+="\n\n"+SIMPLEXHINT;
   if(!im&&drawKind(t)&&SUBJECT!=="عام"&&SUBJECT!=="إدارة الجودة"){
     logUse(t,im);
     const w0=add("المخطط ده تبع مادة إدارة الجودة، ومادة "+SUBJECT+" هي المختارة دلوقتي. تحب أغير المادة؟","b");
