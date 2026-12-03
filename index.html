@@ -72,6 +72,24 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
 #pvx{border:0;border-radius:14px;width:28px;height:28px;background:var(--chip);color:var(--chipt)}
 #cam,#shot{width:44px;border:1px solid var(--chipb);border-radius:10px;background:var(--chip);font-size:20px}
 .m img{display:block;max-width:100%;max-height:200px;border-radius:8px;margin-bottom:6px}
+.m.draw{max-width:100%;padding:8px}
+.dbox{cursor:zoom-in}
+.dbox svg{width:100%;height:auto;display:block;background:#fff;border-radius:8px}
+.m .cap{font-size:12.5px;line-height:1.6;opacity:.85;margin-top:8px;white-space:normal}
+.dbtns{display:flex;gap:6px;margin-top:10px}
+.dbtns button{flex:1;font:inherit;font-size:12px;padding:8px 3px;border-radius:10px;border:1px solid var(--chipb);background:var(--chip);color:var(--chipt)}
+#shotfile,#file{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0}
+#camv{position:fixed;inset:0;background:#000;z-index:30;display:none;flex-direction:column}
+#camv.on{display:flex}
+#camv video{flex:1;width:100%;min-height:0;object-fit:cover;background:#000}
+#camv .cbar{display:flex;gap:10px;padding:12px;background:#111;align-items:center;justify-content:center}
+#camv .cbar button{font:inherit;font-size:15px;padding:12px 18px;border-radius:12px;border:0;background:#e5e7eb;color:#111}
+#camv #camshot{background:#2563eb;color:#fff;font-weight:700;padding:14px 30px}
+#big{position:fixed;inset:0;background:#fff;z-index:25;display:none;overflow:auto;padding:8px}
+#big.on{display:block}
+#big svg{width:100%;height:auto;display:block}
+#bigx{position:fixed;top:10px;left:10px;z-index:26;width:40px;height:40px;border-radius:20px;border:0;background:#1f2937;color:#fff;font-size:18px;display:none}
+#bigx.on{display:block}
 </style>
 </head>
 <body>
@@ -84,7 +102,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <p>تصميم وتطوير: <b>محمد ميمي عطاالله</b></p>
   <p>الفرقة الرابعة، قسم إدارة الأعمال، جامعة كفر الشيخ</p>
   <p class="sm">مساعد مذاكرة للفرقة الرابعة</p>
-  <div id="ver">الإصدار 1.1</div></div></div>
+  <div id="ver">الإصدار 1.2</div></div></div>
 <div id="chips"></div>
 <div id="keybox">
   الصق مفتاح Gemini هنا. بيتحفظ على موبايلك بس ومش بيترفع على GitHub.
@@ -98,14 +116,18 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <button data-t="لخّصلي">لخّص</button>
   <button data-t="اديني مسألة تدريب مع حلها خطوة خطوة عن">مسألة</button>
   <button data-t="اديني أسئلة امتحان متوقعة مع إجاباتها عن">أسئلة امتحان</button>
+  <button data-t="ارسملي ">ارسم</button>
 </div>
 <div id="pv"><img id="pvi" alt=""><button id="pvx" aria-label="إزالة الصورة">✕</button></div>
 <div id="bar">
-  <button id="shot" aria-label="تصوير بالكاميرا">📸</button><input id="shotfile" type="file" accept="image/*" capture="environment" hidden>
-  <button id="cam" aria-label="صورة من المعرض">🖼️</button><input id="file" type="file" accept="image/*" hidden>
+  <button id="shot" aria-label="تصوير بالكاميرا">📸</button><input id="shotfile" type="file" accept="image/*" capture="environment">
+  <button id="cam" aria-label="صورة من المعرض">🖼️</button><input id="file" type="file" accept="image/*">
   <textarea id="q" rows="1" placeholder="اكتب سؤالك أو الموضوع..."></textarea>
   <button id="send">إرسال</button>
 </div>
+<div id="camv"><video id="camv-v" playsinline autoplay muted></video>
+  <div class="cbar"><button id="camx">إلغاء</button><button id="camshot">التقط</button></div></div>
+<button id="bigx" aria-label="إغلاق">✕</button><div id="big"></div>
 <script>
 const PROXY_URL="https://script.google.com/macros/s/AKfycbyJHrAQpl2rJlagyqpzsnAZqFAsoUFMHO8W-laLMpJmtZCgKviRAPysUHa-KM1fcIRBZw/exec";
 const LOG_URL="https://script.google.com/macros/s/AKfycbxeI7ckDvsyfwHEBMV8gzI9J5uZLeYHFmXoLa8Vr0fvYM20-ETI-79O48_Rw338L0eh/exec";
@@ -125,14 +147,24 @@ function clean(t){return t.replace(/\*\*/g,"").replace(/^#{1,6}\s*/gm,"").replac
 let IMG=null;
 const toB64=(c)=>c.toDataURL("image/jpeg",0.78).split(",")[1];
 async function shrink(f){
-  const bmp=await createImageBitmap(f);
-  const s=Math.min(1,1280/Math.max(bmp.width,bmp.height));
-  const c=document.createElement("canvas");c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);
-  c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+  let bmp=null,img=null;
+  if(window.createImageBitmap){try{bmp=await createImageBitmap(f);}catch(e){bmp=null;}}
+  let w,h;
+  if(bmp){w=bmp.width;h=bmp.height;}
+  else{
+    const url=URL.createObjectURL(f);
+    img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("img"));i.src=url;});
+    w=img.naturalWidth||img.width;h=img.naturalHeight||img.height;
+  }
+  const s=Math.min(1,1280/Math.max(w,h));
+  const c=document.createElement("canvas");c.width=Math.round(w*s);c.height=Math.round(h*s);
+  const g=c.getContext("2d");
+  if(bmp)g.drawImage(bmp,0,0,c.width,c.height);else g.drawImage(img,0,0,c.width,c.height);
+  if(img&&img.src&&img.src.indexOf("blob:")===0)URL.revokeObjectURL(img.src);
   return {data:toB64(c),url:c.toDataURL("image/jpeg",0.5)};
 }
 function clearImg(){IMG=null;$("pv").style.display="none";$("file").value="";$("shotfile").value="";}
-$("shot").onclick=()=>$("shotfile").click();
+$("shot").onclick=openCam;
 $("cam").onclick=()=>$("file").click();
 $("pvx").onclick=clearImg;
 async function pickImg(f){if(!f)return;
@@ -153,21 +185,21 @@ $("closekey").onclick=()=>showKey(false);
 $("savekey").onclick=()=>{const k=$("key").value.trim();if(k){localStorage.setItem("gk",k);$("key").value="";showKey(false);add("تمام، المفتاح اتحفظ. اسألني.","b");}};
 $("delkey").onclick=()=>{localStorage.removeItem("gk");add("المفتاح اتمسح من الموبايل.","b");};
 document.querySelectorAll("#quick button").forEach(b=>b.onclick=()=>{const q=$("q");q.value=b.dataset.t+" "+q.value;q.focus();});
-async function call(model,k){
+async function call(model,k,S){
   const r=await fetch(BASE+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":k},
-    body:JSON.stringify({systemInstruction:{parts:[{text:sys()}]},contents:history})});
+    body:JSON.stringify({systemInstruction:{parts:[{text:S||sys()}]},contents:history})});
   const j=await r.json().catch(()=>({}));
   return {ok:r.ok,status:r.status,j};
 }
-async function viaProxy(){
-  const r=await fetch(PROXY_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({system:sys(),contents:history})});
+async function viaProxy(S){
+  const r=await fetch(PROXY_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({system:S||sys(),contents:history})});
   const j=await r.json();
   if(j&&j.ok&&j.text)return {text:j.text};
   return {err:(j&&j.error)||"حصل خطأ، جرّب تاني بعد شوية."};
 }
-async function viaKey(k){
+async function viaKey(k,S){
   let res;
-  for(const m of MODELS){res=await call(m,k);if(res.ok||![404,429,500,503].includes(res.status))break;}
+  for(const m of MODELS){res=await call(m,k,S);if(res.ok||![404,429,500,503].includes(res.status))break;}
   if(res.ok){
     const p=(res.j.candidates&&res.j.candidates[0]&&res.j.candidates[0].content&&res.j.candidates[0].content.parts)||[];
     return {text:p.filter(x=>x.text&&!x.thought).map(x=>x.text).join("")||"مفيش رد، جرّب تسأل بطريقة تانية."};
@@ -175,30 +207,358 @@ async function viaKey(k){
   const msg=(res.j.error&&res.j.error.message)||("خطأ "+res.status);
   return {err:res.status==429?"الحد المجاني خلص دلوقتي. استنى شوية وجرّب تاني.":(res.status==400||res.status==403)?"المفتاح مش شغال.\n"+msg:"حصل خطأ: "+msg};
 }
+/* ===== المخططات ===== */
+function drawKind(t){
+  if(/باريتو|pareto/i.test(t))return "pareto";
+  if(/ديمنج|ديمنغ|pdca/i.test(t))return "deming";
+  if(/سمكة|إيشيكاوا|ايشيكاوا|fishbone/i.test(t))return "fish";
+  return "";
+}
+function wantsDraw(t){
+  return /(^|\s)(ارسم|ارسمل|ارسملي|ترسم|رسم|رسمة|ارسموا|ارسمها|ارسمه)(\s|$)/.test(t)||
+    /(عجلة\s*ديمنج|ديمنج|ديمنغ|pdca|ايشيكاوا|إيشيكاوا|مخطط\s*السمكة|عظمة\s*السمكة|باريتو|pareto|هيكل\s*تنظيمي|خريطة\s*ذهنية|مخطط\s*انسيابي|مخطط\s*سير|flow\s*chart|فلو\s*تشارت)/i.test(t);
+}
+function jsonSys(kind){
+  const head=sys0()+"\n\nالطالب طلب رسم مخطط. هبعتلك محتوى المخطط في صورة JSON بس، والرسم نفسه هيتعمل بالكود.\n"+
+    "- ارجع JSON صحيح بس. ممنوع أي كلام قبله أو بعده، وممنوع علامات كود.\n"+
+    "- كل النصوص عربي بسيط وقصيرة عشان تبان على موبايل: العنوان لحد 30 حرف، وكل سطر لحد 16 حرف.\n"+
+    "- استخدم المفاتيح المطلوبة بالظبط ومتغيرش أسماءها.\n";
+  if(kind==="fish")return head+'الشكل المطلوب: {"title":"عنوان قصير","problem":"المشكلة في سطر قصير","bones":[{"name":"المواد","c1":"سبب","c2":"سبب"},{"name":"الآلات","c1":"سبب","c2":"سبب"},{"name":"العمالة","c1":"سبب","c2":"سبب"},{"name":"الطرق","c1":"سبب","c2":"سبب"},{"name":"القياس","c1":"سبب","c2":"سبب"},{"name":"البيئة","c1":"سبب","c2":"سبب"}]} — 6 عظام بالترتيب ده بالظبط، وكل عظمة سببين قصيرين.';
+  if(kind==="deming")return head+'الشكل المطلوب: {"title":"عنوان قصير","center":"تحسين مستمر","steps":[{"name":"تخطيط","en":"Plan","l1":"سطر قصير","l2":"سطر قصير"},{"name":"تنفيذ","en":"Do","l1":"سطر قصير","l2":"سطر قصير"},{"name":"مراجعة","en":"Check","l1":"سطر قصير","l2":"سطر قصير"},{"name":"تصحيح","en":"Act","l1":"سطر قصير","l2":"سطر قصير"}],"note":"سطر شرح واحد"}';
+  return head+'الشكل المطلوب: {"title":"عنوان قصير","unit":"وحدة القياس","items":[{"name":"اسم قصير","value":50},{"name":"اسم قصير","value":30},{"name":"اسم قصير","value":12},{"name":"اسم قصير","value":5},{"name":"اسم قصير","value":3}],"note":"سطر شرح واحد"} — 5 بنود مرتبة من الأكبر للأصغر.';
+}
+function drawSys(){
+  return sys0()+"\n\nالطالب طلب منك رسم مخطط. ارسمه كـ SVG نقي واحد بس.\n"+
+    "- اكتب <svg> واحد، وقفله بـ </svg>. مفيش أي كلام قبله أو بعده، وممنوع علامات كود.\n"+
+    "- viewBox=\"0 0 400 الطول\" (العرض 400 ثابت عشان يبان على موبايل).\n"+
+    "- ابدأ بمستطيل أبيض: <rect width=\"400\" height=\"الطول\" fill=\"#ffffff\"/>.\n"+
+    "- الخط font-family=\"Tahoma, Arial, sans-serif\"، الحجم 14 أو 15، والعنوان 18. ممنوع أقل من 13.\n"+
+    "- كل نص عربي: direction=\"rtl\" و text-anchor=\"middle\".\n"+
+    "- ممنوع: script، foreignObject، روابط، صور، marker-end.\n"+
+    "- ممنوع أي نص يلمس أو يقطع أي خط أو شكل. سيب 8 بكسل فاضي حوالين كل نص، ولو النص طويل قصّره أو زوّد طول الرسمة.\n"+
+    "- الأسهم: line أو path مع رأس سهم polygon صغير.\n"+
+    "- الهيكل التنظيمي: مستطيلات فوق بعض متصلة بخطوط. المخطط الانسيابي: مستطيلات ومعينات وأسهم.\n"+
+    "بعد الرسمة سطرين شرح بالكتير.";
+}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function T(x,y,s,size,fill,bold,anchor){
+  return '<text x="'+x+'" y="'+y+'" font-family="Tahoma, Arial, sans-serif" font-size="'+size+'" fill="'+(fill||"#1f2937")+'"'+(bold?' font-weight="700"':'')+' direction="rtl" text-anchor="'+(anchor||"middle")+'">'+esc(s)+'</text>';
+}
+function wrap2(s,max){
+  s=String(s||"").trim();
+  if(s.length<=max)return [s,""];
+  const w=s.split(/\s+/);
+  if(w.length===1)return [s.slice(0,max),s.slice(max,max*2)];
+  let a="",b="";
+  for(let i=0;i<w.length;i++){if(!b&&(a+" "+w[i]).trim().length<=max)a=(a+" "+w[i]).trim();else b=(b+" "+w[i]).trim();}
+  return [a||w[0],b||w.slice(1).join(" ")];
+}
+function parseJson(t){
+  if(!t)return null;
+  let s=String(t).replace(/```[a-zA-Z]*/g,"").trim();
+  const i=s.indexOf("{"),j=s.lastIndexOf("}");
+  if(i<0||j<=i)return null;
+  s=s.slice(i,j+1);
+  try{return JSON.parse(s);}catch(e){}
+  try{return JSON.parse(s.replace(/,\s*([}\]])/g,"$1"));}catch(e){}
+  return null;
+}
+function svgDeming(d){
+  const W=400,cx=200,cy=195,R=140,H=500;
+  const cols=[["#dbeafe","#1d4ed8"],["#dcfce7","#15803d"],["#fef9c3","#a16207"],["#fee2e2","#b91c1c"]];
+  const P=a=>[cx+R*Math.cos(a*Math.PI/180),cy-R*Math.sin(a*Math.PI/180)];
+  const seg=(a1,a2,c)=>{const p1=P(a1),p2=P(a2);return '<path d="M '+cx+' '+cy+' L '+p1[0].toFixed(1)+' '+p1[1].toFixed(1)+' A '+R+' '+R+' 0 0 1 '+p2[0].toFixed(1)+' '+p2[1].toFixed(1)+' Z" fill="'+c[0]+'" stroke="'+c[1]+'" stroke-width="2"/>';};
+  let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 '+H+'" width="100%"><rect width="400" height="'+H+'" fill="#ffffff"/>';
+  const tt=wrap2(d.title||"عجلة ديمنج",30);
+  s+=T(cx,26,tt[0],17,"#111827",1)+(tt[1]?T(cx,46,tt[1],17,"#111827",1):"");
+  s+=seg(90,0,cols[0])+seg(0,270,cols[1])+seg(270,180,cols[2])+seg(180,90,cols[3]);
+  const mid=[45,315,225,135];
+  for(let i=0;i<4;i++){
+    const st=(d.steps||[])[i]||{};
+    const a=mid[i]*Math.PI/180;
+    const px=cx+0.60*R*Math.cos(a),py=cy-0.60*R*Math.sin(a);
+    s+=T(px,py+2,st.name||"",15,cols[i][1],1);
+    s+=T(px,py+20,st.en||"",11.5,cols[i][1]);
+  }
+  s+='<circle cx="'+cx+'" cy="'+cy+'" r="50" fill="#ffffff" stroke="#374151" stroke-width="2"/>';
+  const ct=wrap2(d.center||"تحسين مستمر",9);
+  s+=T(cx,cy-2,ct[0],12.5,"#111827",1)+(ct[1]?T(cx,cy+16,ct[1],12.5,"#111827",1):"");
+  for(let i=0;i<4;i++){
+    const st=(d.steps||[])[i]||{};
+    const x=(i%2===0)?5:205,y=352+Math.floor(i/2)*62;
+    s+='<rect x="'+x+'" y="'+y+'" width="190" height="56" rx="10" fill="'+cols[i][0]+'" stroke="'+cols[i][1]+'" stroke-width="1.5"/>';
+    const cxx=x+95;
+    s+=T(cxx,y+18,(st.name||"")+(st.en?" ("+st.en+")":""),13,cols[i][1],1);
+    s+=T(cxx,y+36,wrap2(st.l1||"",18)[0],12,"#1f2937");
+    s+=T(cxx,y+50,wrap2(st.l2||"",18)[0],12,"#1f2937");
+  }
+  return s+'</svg>';
+}
+function svgFish(d){
+  const H=520;
+  let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 '+H+'" width="100%"><rect width="400" height="'+H+'" fill="#ffffff"/>';
+  s+=T(200,22,d.title||"مخطط السمكة",16,"#111827",1);
+  s+='<rect x="105" y="32" width="190" height="52" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>';
+  const pr=wrap2(d.problem||"",20);
+  s+=T(200,54,pr[0],13.5,"#7f1d1d",1)+(pr[1]?T(200,74,pr[1],13.5,"#7f1d1d",1):"");
+  s+='<line x1="200" y1="90" x2="200" y2="505" stroke="#374151" stroke-width="4"/>';
+  s+='<polygon points="200,84 193,100 207,100" fill="#374151"/>';
+  const bones=(d.bones||[]).slice(0,6);
+  while(bones.length<6)bones.push({});
+  const leftY=[160,290,420],rightY=[225,355,485];
+  for(let i=0;i<6;i++){
+    const b=bones[i]||{};
+    const isL=i<3;
+    const ay=isL?leftY[i]:rightY[i-3];
+    const bx=isL?90:310;
+    s+='<line x1="'+bx+'" y1="'+(ay-50)+'" x2="200" y2="'+ay+'" stroke="'+(isL?"#2563eb":"#15803d")+'" stroke-width="2.5"/>';
+    const bxr=isL?6:304;
+    s+='<rect x="'+bxr+'" y="'+(ay-63)+'" width="90" height="26" rx="7" fill="'+(isL?"#dbeafe":"#dcfce7")+'" stroke="'+(isL?"#1d4ed8":"#15803d")+'" stroke-width="1.5"/>';
+    s+=T(bxr+45,ay-45,b.name||"",12.5,(isL?"#1e3a8a":"#14532d"),1);
+    s+=T(bxr+45,ay-20,wrap2(b.c1||"",15)[0],11.5,"#1f2937");
+    s+=T(bxr+45,ay-4,wrap2(b.c2||"",15)[0],11.5,"#1f2937");
+  }
+  return s+'</svg>';
+}
+function svgPareto(d){
+  const items=(d.items||[]).filter(x=>x&&isFinite(x.value)).map(x=>({name:String(x.name||""),value:Number(x.value)})).sort((a,b)=>b.value-a.value).slice(0,6);
+  if(!items.length)return "";
+  const H=320;
+  const L=36,Rt=376,base=280,top=60;
+  let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 '+H+'" width="100%"><rect width="400" height="'+H+'" fill="#ffffff"/>';
+  s+=T(200,26,d.title||"مخطط باريتو",17,"#111827",1);
+  s+='<line x1="'+L+'" y1="'+top+'" x2="'+L+'" y2="'+base+'" stroke="#374151" stroke-width="2"/>';
+  s+='<line x1="'+L+'" y1="'+base+'" x2="'+Rt+'" y2="'+base+'" stroke="#374151" stroke-width="2"/>';
+  const total=items.reduce((a,b)=>a+b.value,0)||1;
+  const maxV=Math.max.apply(null,items.map(x=>x.value))||1;
+  const step=(Rt-L)/items.length, bw=Math.min(46,step-18);
+  const pts=[];
+  let cum=0;
+  for(let i=0;i<items.length;i++){
+    const it=items[i],cx=L+step*(i+0.5);
+    const h=(it.value/maxV)*(base-80);
+    s+='<rect x="'+(cx-bw/2)+'" y="'+(base-h)+'" width="'+bw+'" height="'+h+'" rx="4" fill="#60a5fa" stroke="#1d4ed8" stroke-width="1.5"/>';
+    s+=T(cx,base-h-6,String(it.value),11.5,"#1e3a8a",1);
+    const nm=wrap2(it.name,10);
+    s+=T(cx,base+16,nm[0],11,"#1f2937")+(nm[1]?T(cx,base+30,nm[1],11,"#1f2937"):"");
+    cum+=it.value;
+    pts.push([cx,base-(cum/total)*(base-80)]);
+  }
+  s+='<polyline points="'+pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ")+'" fill="none" stroke="#b91c1c" stroke-width="2.5"/>';
+  pts.forEach(p=>{s+='<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="3.5" fill="#b91c1c"/>';});
+  const y80=base-0.8*(base-80);
+  s+='<line x1="'+L+'" y1="'+y80.toFixed(1)+'" x2="'+Rt+'" y2="'+y80.toFixed(1)+'" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="5 4"/>';
+  s+=T(Rt-4,y80-6,"80%",10.5,"#6b7280",0,"end");
+  s+=T(Rt-4,base-((base-80)*1)-6,"100%",10.5,"#6b7280",0,"end");
+  return s+'</svg>';
+}
+function buildDiagram(kind,d){
+  if(!d)return "";
+  try{
+    if(kind==="fish")return (d.bones||[]).filter(x=>x&&x.name).length>=3?svgFish(d):"";
+    if(kind==="deming")return (d.steps||[]).filter(x=>x&&x.name).length>=4?svgDeming(d):"";
+    if(kind==="pareto")return (d.items||[]).filter(x=>x&&isFinite(x.value)).length>=3?svgPareto(d):"";
+  }catch(e){}
+  return "";
+}
+function extractSvg(t){
+  if(!t)return "";
+  const s=String(t).replace(/```[a-zA-Z]*/g,"");
+  const i=s.indexOf("<svg"),j=s.lastIndexOf("</svg>");
+  if(i<0||j<=i)return "";
+  return s.slice(i,j+6);
+}
+function sanitizeSvg(svg){
+  return String(svg).replace(/<script[\s\S]*?<\/script>/gi,"")
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi,"")
+    .replace(/\son[a-z]+\s*=\s*"[^"]*"/gi,"")
+    .replace(/\son[a-z]+\s*=\s*'[^']*'/gi,"")
+    .replace(/\s(href|xlink:href)\s*=\s*"(?!#)[^"]*"/gi,"");
+}
+function fixSvg(el){
+  el.removeAttribute("width");el.removeAttribute("height");
+  el.setAttribute("width","100%");
+  if(!el.getAttribute("xmlns"))el.setAttribute("xmlns","http://www.w3.org/2000/svg");
+  el.querySelectorAll("text").forEach(t=>{
+    if(!t.getAttribute("font-family"))t.setAttribute("font-family","Tahoma, Arial, sans-serif");
+    const fs=parseFloat(t.getAttribute("font-size"));
+    if(!fs||fs<12)t.setAttribute("font-size","12");
+  });
+}
+function renderDiagram(w,svg,cap){
+  const box=document.createElement("div");box.className="dbox";
+  box.innerHTML=sanitizeSvg(svg);
+  const el=box.querySelector("svg");
+  if(!el){w.className="m b";w.textContent="مقدرتش أرسم المخطط ده. جرّب تطلب تاني أو ابعت السؤال ككلام.";return;}
+  fixSvg(el);
+  w.className="m b draw";w.textContent="";
+  w.appendChild(box);
+  if(cap){const c=document.createElement("div");c.className="cap";c.textContent=cap;w.appendChild(c);}
+  const btns=document.createElement("div");btns.className="dbtns";
+  btns.innerHTML='<button data-a="save">⬇️ حفظ الصورة</button><button data-a="share">📤 مشاركة</button><button data-a="big">🔍 تكبير</button>';
+  w.appendChild(btns);
+  const name="mohamed-diagram-"+Date.now()+".png";
+  btns.querySelector('[data-a="save"]').onclick=e=>{e.stopPropagation();savePng(el,name);};
+  btns.querySelector('[data-a="share"]').onclick=e=>{e.stopPropagation();sharePng(el,name);};
+  btns.querySelector('[data-a="big"]').onclick=e=>{e.stopPropagation();openBig(el);};
+  box.onclick=()=>openBig(el);
+  const ch=$("chat");
+  if(w.offsetHeight>ch.clientHeight-24)w.scrollIntoView({block:"start"});else ch.scrollTop=1e9;
+}
+function svgToPng(el,cb){
+  try{
+    const vb=(el.getAttribute("viewBox")||"0 0 400 500").trim().split(/[\s,]+/).map(Number);
+    const w=vb[2]||400,h=vb[3]||500,sc=2;
+    const clone=el.cloneNode(true);
+    clone.setAttribute("xmlns","http://www.w3.org/2000/svg");
+    clone.setAttribute("width",w);clone.setAttribute("height",h);
+    const str='<?xml version="1.0" encoding="UTF-8"?>'+new XMLSerializer().serializeToString(clone);
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const c=document.createElement("canvas");c.width=w*sc;c.height=h*sc;
+        const g=c.getContext("2d");g.fillStyle="#ffffff";g.fillRect(0,0,c.width,c.height);
+        g.drawImage(img,0,0,c.width,c.height);
+        c.toBlob(b=>cb(b,w,h),"image/png");
+      }catch(e){cb(null);}
+    };
+    img.onerror=()=>cb(null);
+    img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(str);
+  }catch(e){cb(null);}
+}
+function savePng(el,name){
+  svgToPng(el,(blob)=>{
+    if(!blob){add("مقدرتش أحفظ الصورة. جرّب دوس عليها واعمل سكرين شوت.","b err");return;}
+    const u=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=u;a.download=name;a.rel="noopener";
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),20000);
+    add("الصورة اتحفظت في مجلد التنزيلات.","b");
+  });
+}
+function sharePng(el,name){
+  svgToPng(el,(blob)=>{
+    if(!blob){add("مقدرتش أجهز الصورة للمشاركة. جرّب زر الحفظ.","b err");return;}
+    const f=new File([blob],name,{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      navigator.share({files:[f]}).catch(()=>{});
+    }else{
+      add("المشاركة مش متاحة في المتصفح ده. استخدم زر الحفظ وبعدين ابعتها.","b");
+    }
+  });
+}
+function openBig(el){
+  const b=$("big");b.innerHTML="";
+  const c=el.cloneNode(true);
+  c.setAttribute("width","100%");c.removeAttribute("height");
+  b.appendChild(c);b.classList.add("on");$("bigx").classList.add("on");
+}
+function compressHist(){
+  let last=-1;
+  for(let i=history.length-1;i>=0;i--)if(history[i].role==="model"){last=i;break;}
+  history.forEach((h,i)=>{
+    if(i<last&&h.role==="model")h.parts=h.parts.map(p=>(p.text&&(p.text.indexOf("<svg")>=0||p.text.indexOf("رسمت المخطط")>=0))?{text:"[رسمت مخطط قبل كده]"}:p);
+  });
+}
+
+async function ask(S){return PROXY_URL?await viaProxy(S):await viaKey(key(),S);}
 async function send(){
   let t=$("q").value.trim();if(!t&&!IMG)return;if(!t)t="اشرح الصورة دي";
   const k=key();
   if(!PROXY_URL&&!k){add("البوت مش متاح على الجهاز ده دلوقتي.","b");return;}
   $("q").value="";const im=IMG;add(t,"u",im&&im.url);clearImg();
   const ent={role:"user",parts:[{text:t}]};if(im)ent.parts.push({inlineData:{mimeType:"image/jpeg",data:im.data}});
+  compressHist();
   history.push(ent);
   logUse(t,im);
   if(history.length>20)history=history.slice(-20);
   while(history.length&&history[0].role!=="user")history.shift();
   $("send").disabled=true;const w=add("بفكر...","b");
+  const kind=im?"":drawKind(t);
+  const generic=!im&&!kind&&wantsDraw(t);
   try{
-    const res=PROXY_URL?await viaProxy():await viaKey(k);
-    const strip=()=>{if(ent.parts.length>1)ent.parts=[{text:t+" (كان معاها صورة)"}];};
-    if(res.text){strip();const ct=clean(res.text);w.textContent=ct;history.push({role:"model",parts:[{text:ct}]});}
-    else{strip();history.pop();w.className="m b err";w.textContent=res.err;}
+    let res=null,svg="",cap="",data=null;
+    if(kind){
+      w.textContent="برسم...";
+      res=await ask(jsonSys(kind));
+      if(!res.err){data=parseJson(res.text);if(data)svg=buildDiagram(kind,data);}
+      if(!svg&&!res.err){res=await ask(drawSys());if(!res.err)svg=extractSvg(res.text);}
+    }else{
+      res=await ask(generic?drawSys():null);
+      if(!res.err&&generic)svg=extractSvg(res.text);
+    }
+    if(ent.parts.length>1)ent.parts=[{text:t+" (كان معاها صورة)"}];
+    if(res&&res.err){history.pop();w.className="m b err";w.textContent=res.err;}
+    else if(svg){
+      const extra=clean(String(res.text||"").replace(svg,"").replace(/```[a-zA-Z]*/g,"")).trim();
+      renderDiagram(w,svg,data?((data.note||"").trim()):(extra||cap));
+      if(data)history.push({role:"model",parts:[{text:"رسمت المخطط ده: "+JSON.stringify(data)}]});
+      else history.push({role:"model",parts:[{text:svg.length<8000?svg:"[رسمت مخطط]"}]});
+    }else{
+      const ct=clean(res.text||"مفيش رد، جرّب تسأل بطريقة تانية.");
+      w.textContent=ct;history.push({role:"model",parts:[{text:ct}]});
+    }
   }catch(e){history.pop();w.className="m b err";w.textContent=PROXY_URL?"مفيش اتصال دلوقتي. جرّب تاني بعد شوية.":"مفيش اتصال بالنت أو حصل خطأ: "+e.message;}
   $("send").disabled=false;
 }
 $("send").onclick=send;
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&window.innerWidth>700){e.preventDefault();send();}});
-add("أهلاً 👋 اختار المادة من فوق واسألني أي حاجة، أو دوس على اشرح / لخّص / مسألة / أسئلة امتحان. وتقدر تصوّر المسألة بالكاميرا 📸 أو تجيبها من المعرض 🖼️.","b");
+add("أهلاً 👋 اختار المادة من فوق واسألني أي حاجة، أو دوس على اشرح / لخّص / مسألة / أسئلة امتحان. وتقدر تصوّر المسألة بالكاميرا 📸 أو تجيبها من المعرض 🖼️.\nولو قلتلي «ارسملي عجلة ديمنج» أو «مخطط السمكة» هرسمهالك وأبعتهالك صورة.","b");
+if(/FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|musical_ly|Bytedance|WhatsApp|Twitter/i.test(navigator.userAgent))add("انت فاتح البوت من جوه تطبيق تاني، والكاميرا ممكن متشتغلش. لو مشتغلتش، افتح اللينك في كروم: من ⋮ اختار «فتح في المتصفح».","b");
 
-if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+/* ===== الكاميرا جوه الصفحة ===== */
+let CAMS=null;
+async function openCam(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){try{$("shotfile").click();}catch(e){}return;}
+  try{
+    CAMS=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:1280}},audio:false});
+    const v=$("camv-v");
+    v.srcObject=CAMS;
+    await v.play().catch(()=>{});
+    $("camv").classList.add("on");
+  }catch(e){
+    stopCam();
+    const n=(e&&e.name)||"";
+    if(n==="NotAllowedError"||n==="SecurityError")add("لو عايز الكاميرا جوه الصفحة، اسمح للموقع بالكاميرا من إعدادات المتصفح. هفتحلك كاميرا الموبايل دلوقتي.","b");
+    try{$("shotfile").click();}catch(_){}
+  }
+}
+function stopCam(){
+  try{if(CAMS)CAMS.getTracks().forEach(t=>t.stop());}catch(e){}
+  CAMS=null;
+  const v=$("camv-v");
+  if(v)v.srcObject=null;
+  $("camv").classList.remove("on");
+}
+$("camx").onclick=stopCam;
+$("camshot").onclick=()=>{
+  const v=$("camv-v");
+  if(!v||!v.videoWidth){add("الصورة لسه مش جاهزة. استنى لحظة وجرّب تاني.","b");return;}
+  try{
+    const s=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));
+    const c=document.createElement("canvas");
+    c.width=Math.round(v.videoWidth*s);c.height=Math.round(v.videoHeight*s);
+    c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+    IMG={data:c.toDataURL("image/jpeg",0.78).split(",")[1],url:c.toDataURL("image/jpeg",0.5)};
+    $("pvi").src=IMG.url;$("pv").style.display="flex";
+    stopCam();
+  }catch(e){add("مقدرتش آخد الصورة. جرّب تاني.","b err");stopCam();}
+};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopCam();});
+/* ===== تحديث الصفحة المثبتة على الهوم سكرين ===== */
+if("serviceWorker" in navigator){
+  let swReloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!swReloaded){swReloaded=true;location.reload();}});
+  const swCheck=()=>{navigator.serviceWorker.getRegistration().then(r=>{if(r)r.update().catch(()=>{});}).catch(()=>{});};
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{
+      r.update().catch(()=>{});
+      setInterval(()=>r.update().catch(()=>{}),3600000);
+    }).catch(()=>{});
+  });
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)swCheck();});
+}
+
 </script>
 </body>
 </html>
