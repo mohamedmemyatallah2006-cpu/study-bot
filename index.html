@@ -142,7 +142,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <p>الفرقة الرابعة، قسم إدارة الأعمال، جامعة كفر الشيخ</p>
   <p class="sm">ذكاء اصطناعي مفتوح، ومعاه وضع المذاكرة للفرقة الرابعة</p>
   <p class="sm" id="whoami"></p><button id="chgname">تغيير الاسم</button>
-  <div id="ver">الإصدار 1.9</div></div></div>
+  <div id="ver">الإصدار 1.10</div></div></div>
 <div id="chips"></div>
 <div id="keybox">
   الصق مفتاح Gemini هنا. بيتحفظ على موبايلك بس ومش بيترفع على GitHub.
@@ -251,11 +251,55 @@ async function libResolve(sub){
   if(!cands.length)return null;
   const pick=cands.filter(n=>/\.json$/.test(n))[0]||cands.filter(n=>/\.txt$/.test(n))[0]||cands[0];
   LIBPATHS[sub]=pick;libSavePaths();return pick;}
-async function libLoad(sub){const f=LIBS[sub];if(!f)return null;if(LIBC[sub])return LIBC[sub];
-  for(const u of [f,f.replace(/\.json$/,".txt")]){try{const r=await fetch(u);if(!r.ok)continue;const d=await r.json();LIBC[sub]=libBuild(d);return LIBC[sub];}catch(e){}}
-  try{const p=await libResolve(sub);if(p){const r=await fetch(p);if(r.ok){const d=await r.json();LIBC[sub]=libBuild(d);LIBS[sub]=p;return LIBC[sub];}}}catch(e){}
-  LIBC[sub]=null;return LIBC[sub];}
-async function libAsk(t){if(!LIBS[SUBJECT])return null;const L=await libLoad(SUBJECT);if(!L)return null;
+
+const LDB="libcache_v2";let LIBP={};
+function idbOpen(){return new Promise((res,rej)=>{try{const r=indexedDB.open(LDB,1);
+  r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains("libs"))db.createObjectStore("libs",{keyPath:"sub"});};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}});}
+function idbGet(sub){return new Promise(res=>{idbOpen().then(db=>{try{const t=db.transaction("libs","readonly").objectStore("libs").get(sub);
+  t.onsuccess=()=>res(t.result||null);t.onerror=()=>res(null);}catch(e){res(null);}}).catch(()=>res(null));});}
+function idbPut(rec){return new Promise(res=>{idbOpen().then(db=>{try{const t=db.transaction("libs","readwrite").objectStore("libs").put(rec);
+  t.onsuccess=()=>res(1);t.onerror=()=>res(0);}catch(e){res(0);}}).catch(()=>res(0));});}
+function lsGet(sub){try{const v=localStorage.getItem("lc_"+sub);return v?JSON.parse(v):null;}catch(e){return null;}}
+function lsPut(sub,rec){try{localStorage.setItem("lc_"+sub,JSON.stringify(rec));return 1;}catch(e){return 0;}}
+async function cacheGet(sub){const r=await idbGet(sub);if(r&&r.text)return r;const l=lsGet(sub);return l&&l.text?l:null;}
+async function cachePut(sub,rec){const ok=await idbPut(rec);if(!ok)lsPut(sub,rec);}
+async function fetchLib(sub){
+  const f=LIBS[sub];
+  for(const u of [f,f.replace(/\.json$/,".txt")]){
+    try{const r=await fetch(u);if(!r.ok)continue;const t=await r.text();const d=JSON.parse(t);return {sub,name:u,text:t,size:t.length,at:Date.now(),n:d.c?d.c.length:0};}catch(e){}}
+  try{const p=await libResolve(sub);if(p){const r=await fetch(p);if(r.ok){const t=await r.text();const d=JSON.parse(t);LIBS[sub]=p;return {sub,name:p,text:t,size:t.length,at:Date.now(),n:d.c?d.c.length:0};}}}catch(e){}
+  return null;}
+async function bgRevalidate(sub,rec){
+  try{const list=await libRepoList();if(!list)return;
+    const base=String(LIBS[sub]||"").replace(/\.(json|txt)$/,"");
+    const cands=list.filter(n=>n.indexOf(base+".")===0||n.indexOf(base+"-")===0);
+    const pick=cands.filter(n=>/\.json$/.test(n))[0]||cands.filter(n=>/\.txt$/.test(n))[0]||cands[0];
+    if(!pick)return;
+    if(pick!==rec.name){const fresh=await fetchLib(sub);if(fresh){LIBC[sub]=libBuild(JSON.parse(fresh.text));await cachePut(sub,fresh);}}
+  }catch(e){}}
+async function libLoad(sub){
+  if(LIBC[sub])return LIBC[sub];
+  if(!LIBS[sub])return null;
+  if(LIBP[sub])return LIBP[sub];
+  LIBP[sub]=(async()=>{
+    const c=await cacheGet(sub);
+    if(c&&c.text){try{const d=JSON.parse(c.text);LIBC[sub]=libBuild(d);bgRevalidate(sub,c);return LIBC[sub];}catch(e){}}
+    const f=await fetchLib(sub);
+    if(f){try{const d=JSON.parse(f.text);LIBC[sub]=libBuild(d);await cachePut(sub,f);return LIBC[sub];}catch(e){}}
+    return null;
+  })();
+  try{return await LIBP[sub];}finally{delete LIBP[sub];}}
+function libPrefetch(){
+  const order=[SUBJECT].concat(Object.keys(LIBS).filter(s=>s!==SUBJECT));
+  let i=0;
+  const next=()=>{if(i>=order.length)return;const s=order[i++];libLoad(s).then(()=>setTimeout(next,400)).catch(()=>setTimeout(next,400));};
+  try{if(window.requestIdleCallback)requestIdleCallback(()=>next(),{timeout:4000});else setTimeout(next,1800);}catch(e){setTimeout(next,1800);}}
+async function libAsk(t){
+  if(!LIBS[SUBJECT])return null;
+  let L=LIBC[SUBJECT];
+  if(!L){L=await Promise.race([libLoad(SUBJECT),new Promise(r=>setTimeout(()=>r(null),160))]);}
+  if(!L)return {pending:true};
   const hits=libFind(L,t,4);if(!hits.length)return {none:true};
   let ctx="",tot=0;for(const h of hits){const part="\n[ص "+h.d.p+"] "+h.d.t;if(tot+part.length>2800&&tot>0)break;ctx+=part;tot+=part.length;}
   const tp=hits[0].d.p;
@@ -748,6 +792,7 @@ $("wname").addEventListener("keydown",e=>{if(e.key==="Enter"&&!$("wgo").disabled
 $("wgo").onclick=()=>{const v=cleanName($("wname").value);if(v.length<2)return;const first=!NAME;NAME=v;localStorage.setItem("nm2",v);$("welcome").hidden=true;$("whoami").textContent="اسمك: "+NAME;if(first){greet();}else{add("تمام، هناديك "+NAME+" 👍","b");}};
 $("wno").onclick=()=>{$("welcome").hidden=true;};
 $("chgname").onclick=()=>{$("about").hidden=true;showWelcome();};
+setTimeout(()=>{try{libPrefetch();}catch(e){}},900);
 $("whoami").textContent=NAME?"اسمك: "+NAME:"";
 if(NAME)greet();else showWelcome();
 /* ===== تعديل الصورة (على الموبايل، من غير إنترنت) ===== */
