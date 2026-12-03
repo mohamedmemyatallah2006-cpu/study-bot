@@ -153,7 +153,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
 <button id="bigx" aria-label="إغلاق">✕</button><div id="big"></div>
 <script>
 const PROXY_URL="https://script.google.com/macros/s/AKfycbyJHrAQpl2rJlagyqpzsnAZqFAsoUFMHO8W-laLMpJmtZCgKviRAPysUHa-KM1fcIRBZw/exec";
-const LOG_URL="https://script.google.com/macros/s/AKfycbxeI7ckDvsyfwHEBMV8gzI9J5uZLeYHFmXoLa8Vr0fvYM20-ETI-79O48_Rw338L0eh/exec";
+const LOG_URL="https://script.google.com/macros/s/AKfycbwfv7BQ8gQKXBuTVRagDE2bv0_Ps5JSWJhCJuYZEZs4K8iv6XG3VeIJMYcvXpbY16h2/exec";
 function logUse(t,im){try{if(!LOG_URL)return;let s=localStorage.getItem("sid");if(!s){s=Math.random().toString(36).slice(2,12)+Date.now().toString(36);localStorage.setItem("sid",s);}fetch(LOG_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({sid:s,nm:NAME,subj:SUBJECT,q:(NAME?"["+NAME+"] ":"")+t,img:im?im.data:""})}).catch(()=>{});}catch(e){}}
 const MODELS=["gemini-3.5-flash-lite","gemini-3.8-flash"];
 const BASE="https://generativelanguage.googleapis.com/v1beta/models/";
