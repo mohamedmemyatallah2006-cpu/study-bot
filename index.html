@@ -149,6 +149,18 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
 .audb{display:flex;align-items:center;gap:8px;margin-top:6px}
 .apb{width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,0,0,.18);background:rgba(255,255,255,.9);color:#1f2937;font-size:13px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
 .apt{font-size:12px;opacity:.75;direction:ltr}
+.m.u.vmsg{padding:8px 10px 9px}
+.vrow{display:flex;align-items:center;gap:9px;direction:rtl}
+.vplay{width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.22);color:var(--ut);display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+.vplay svg{display:block}
+.vwave{display:flex;align-items:center;gap:2px;height:24px;flex:1;direction:ltr;justify-content:space-between;overflow:hidden}
+.vwave i{display:block;width:3px;border-radius:1.5px;background:rgba(255,255,255,.5);flex:none}
+.vwave i.on{background:var(--ut)}
+.vdur{font-size:12px;opacity:.9;font-variant-numeric:tabular-nums;flex:none;direction:ltr}
+.vtext{margin-top:7px;font-size:14px;line-height:1.6;border-top:1px solid rgba(255,255,255,.3);padding-top:6px}
+#lvl{display:flex;align-items:center;gap:2px;height:22px;flex:1;direction:ltr;justify-content:flex-end;overflow:hidden}
+#lvl i{display:block;width:3px;border-radius:1.5px;background:#e11d48;flex:none}
+#send.wait{background:var(--chip);color:var(--chipt)}
 #chat .cafoot{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11px;opacity:.7}
 #chat .cafoot button{font:inherit;font-size:11px;padding:3px 10px;border-radius:10px;border:1px solid var(--chipb);background:var(--chip);color:var(--chipt)}
 #chat .sxbox{overflow-x:auto;margin:6px 0}
@@ -175,7 +187,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <p>الفرقة الرابعة، قسم إدارة الأعمال، جامعة كفر الشيخ</p>
   <p class="sm">ذكاء اصطناعي مفتوح، ومعاه وضع المذاكرة للفرقة الرابعة</p>
   <p class="sm" id="whoami"></p><button id="chgname">تغيير الاسم</button>
-  <div id="ver">الإصدار 1.15.2</div></div></div>
+  <div id="ver">الإصدار 1.16</div></div></div>
 <div id="chips"></div>
 <div id="scopebar" hidden><button id="scopebtn">📋 مقرر المادة</button></div>
 <div id="keybox">
@@ -196,7 +208,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
 <div id="pvs"></div>
 <div id="aud" hidden><span id="audtxt"></span><button id="audx" aria-label="إزالة التسجيل">✕</button></div>
 <div id="ed"><button data-e="rot">⟳ تدوير</button><button data-e="br">☀️ أفتح</button><button data-e="dk">🌑 أغمق</button><button data-e="ct">◐ تباين</button><button data-e="bw">⚫ أبيض وأسود</button><button data-e="doc">📄 مستند</button><button data-e="rst">↩️ رجوع</button><button data-e="sv">⬇️ حفظ</button></div>
-<div id="hint" hidden><i></i><span>بسمعك... دوس ■ لما تخلص</span><b id="tmr">0:00</b></div>
+<div id="hint" hidden><i></i><span>بسمعك... دوس ■ لما تخلص</span><span id="lvl"></span><b id="tmr">0:00</b></div>
 <div id="rmrow"><span>الرد:</span><button id="rmtxt">نص</button><button id="rmaud">🔊 صوت</button><button id="spkstop" hidden>■ وقف الصوت</button></div>
 <div id="bar">
   <button id="send" class="mic" aria-label="ميك"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -495,19 +507,32 @@ async function pickImg(f){if(!f)return;
 $("file").onchange=()=>pickMany($("file").files);
 $("fileany").onchange=()=>pickMany($("fileany").files);
 $("shotfile").onchange=()=>pickImg($("shotfile").files[0]);
-function addPlay(box,url,dur){
+function addUserVoice(txt,url,dur,lv,img){
+  const d=document.createElement("div");d.className="m u vmsg";
+  if(img){const im=document.createElement("img");im.src=img;d.appendChild(im);}
+  const row=document.createElement("div");row.className="vrow";
+  const b=document.createElement("button");b.type="button";b.className="vplay";b.innerHTML=SVG_PLAY;b.setAttribute("aria-label","تشغيل التسجيل");
+  const w=document.createElement("span");w.className="vwave";
+  const N=26,srcL=(lv&&lv.length)?lv:[],bars=[];
+  for(let i=0;i<N;i++){
+    let v=0.35;
+    if(srcL.length){const a=Math.floor(i*srcL.length/N),z=Math.max(a+1,Math.floor((i+1)*srcL.length/N));let s=0,c=0;for(let k=a;k<z&&k<srcL.length;k++){s+=srcL[k];c++;}v=c?s/c:0.35;}
+    const e=document.createElement("i");e.style.height=Math.max(3,Math.round(3+v*20))+"px";w.appendChild(e);bars.push(e);
+  }
+  const t=document.createElement("span");t.className="vdur";t.textContent=fmtT(dur||0);
+  row.appendChild(b);row.appendChild(w);row.appendChild(t);d.appendChild(row);
+  if(txt){const x=document.createElement("div");x.className="vtext";x.textContent=txt;d.appendChild(x);}
   try{
-    const w=document.createElement("div");w.className="audb";
-    const b=document.createElement("button");b.type="button";b.className="apb";b.textContent="▶";b.setAttribute("aria-label","تشغيل التسجيل");
-    const t=document.createElement("span");t.className="apt";t.textContent=fmtT(dur||0);
-    const a=new Audio(url);a.preload="metadata";
-    b.onclick=()=>{if(a.paused){const p=a.play();if(p&&p.catch)p.catch(()=>{});}else{a.pause();}};
-    a.onplay=()=>{b.textContent="⏸";};
-    a.onpause=()=>{b.textContent="▶";};
-    a.onended=()=>{b.textContent="▶";t.textContent=fmtT(dur||0);};
-    a.ontimeupdate=()=>{t.textContent=fmtT(a.currentTime)+" / "+fmtT(dur||0);};
-    w.appendChild(b);w.appendChild(t);box.appendChild(w);
+    const a=new Audio(url);a.preload="metadata";d._audio=a;
+    const fill=p=>{const k=Math.round(bars.length*Math.max(0,Math.min(1,p||0)));for(let i=0;i<bars.length;i++)bars[i].className=i<k?"on":"";};
+    b.onclick=()=>{try{if(a.paused){const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{});}else{a.pause();}}catch(e){}};
+    a.onplay=()=>{b.innerHTML=SVG_PAUSE;};
+    a.onpause=()=>{b.innerHTML=SVG_PLAY;};
+    a.onended=()=>{b.innerHTML=SVG_PLAY;fill(0);t.textContent=fmtT(dur||0);};
+    a.ontimeupdate=()=>{if(a.duration&&isFinite(a.duration))fill(a.currentTime/a.duration);t.textContent=fmtT(a.currentTime)+" / "+fmtT(dur||Math.round(a.duration||0));};
+    a.onerror=()=>{b.innerHTML=SVG_PLAY;t.textContent=fmtT(dur||0);};
   }catch(e){}
+  $("chat").appendChild(d);$("chat").scrollTop=1e9;return d;
 }
 function add(txt,cls,img){const d=document.createElement("div");d.className="m "+cls;if(img){const i=document.createElement("img");i.src=img;d.appendChild(i);}d.appendChild(document.createTextNode(txt));$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
 function key(){return localStorage.getItem("gk")||"";}
@@ -1016,16 +1041,17 @@ function addCached(text,origQ){
   $("chat").appendChild(d);$("chat").scrollTop=1e9;try{speakAns(text);}catch(e){}return d;}
 
 async function send(){
+  if(STTBUSY||PREP){add("استنى لحظة، لسه بفرّغ التسجيل...","b");return;}
   let NPICK=0;if(PICKS.length>1){NPICK=PICKS.length;IMG=await collage(PICKS);}
   let t=$("q").value.trim();const AUTOTXT=!t;if(!t&&!IMG&&!AUD)return;if(!t)t=AUD?"اسمع التسجيل ده وجاوب عليه":"اشرح الصورة دي";
   const k=key();
   if(!NOCACHE&&!IMG&&!PICKS.length&&t.length>=12){try{const hit=await ansGet(SUBJECT,t);
-    if(hit&&hit.text){$("q").value="";logUse(t,null);add(t,"u");addCached(hit.text,t);
+    if(hit&&hit.text){$("q").value="";logUse(t,null);if(AUD&&AUD.url)addUserVoice(t,AUD.url,AUD.dur,AUD.lv);else add(t,"u");AUD=null;renderAud();addCached(hit.text,t);
       history.push({role:"user",parts:[{text:t}]});history.push({role:"model",parts:[{text:hit.text}]});
       if(history.length>8)history=history.slice(-8);return;}}catch(e){}}
   NOCACHE=0;
   if(!PROXY_URL&&!k){add("البوت مش متاح على الجهاز ده دلوقتي.","b");return;}
-  $("q").value="";const im=IMG;HASIMG=im?1:0;const auB=AUD;const ub=add(t,"u",im&&im.url);if(auB&&auB.url)addPlay(ub,auB.url,auB.dur);clearImg();
+  $("q").value="";const im=IMG;HASIMG=im?1:0;const auB=AUD;const ub=(auB&&auB.url)?addUserVoice(t,auB.url,auB.dur,auB.lv,im&&im.url):add(t,"u",im&&im.url);clearImg();
   const ent={role:"user",parts:[{text:t+(NPICK?" (الصورة دي تجميعة من "+NPICK+" صور مترتبة في شبكة، من فوق لتحت ومن اليمين للشمال. اتكلم عن كل صورة لوحدها)":"")}]};if(im)ent.parts.push({inlineData:{mimeType:"image/jpeg",data:im.data}});
   AUDTXT=AUTOTXT?"":t;AUDATT=0;AUDQ=0;
   if(AUD&&!im){
@@ -1107,73 +1133,131 @@ async function send(){
   }
   $("send").disabled=false;
 }
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let REC=null,DICT=false,MREC=null,MSTREAM=null,MTIM=null,MDUR=0,AUD=null,AUDATT=0,AUDTXT="",AUDQ=0,SRWARN=0;
-const ICON_MIC=$("send").innerHTML,ICON_STOP='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',ICON_SEND='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 20.2 21.5 12 2.5 3.8v6.4l11 1.8-11 1.8z"/></svg>';
+let AC=null,AN=null,LVL=[],RAFL=0,STTBUSY=0,PREP=0;
+const ICON_MIC=$("send").innerHTML,ICON_STOP='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',ICON_SEND='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 20.2 21.5 12 2.5 3.8v6.4l11 1.8-11 1.8z"/></svg>',ICON_WAIT='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-6.4 2.6"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.9s" repeatCount="indefinite"/></path></svg>';
+const SVG_PLAY='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',SVG_PAUSE='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
 function fmtT(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
-function mimeFor(t){t=String(t||"");if(t.indexOf("mp4")>=0)return "audio/aac";if(t.indexOf("webm")>=0)return "audio/webm";if(t.indexOf("ogg")>=0)return "audio/ogg";if(t.indexOf("wav")>=0)return "audio/wav";if(t.indexOf("mpeg")>=0||t.indexOf("mp3")>=0)return "audio/mp3";return t||"audio/webm";}
-function renderAud(){const a=$("aud");if(!a)return;if(!AUD){a.hidden=true;return;}a.hidden=false;
-  $("audtxt").textContent="🎤 تسجيل "+fmtT(AUD.dur||MDUR)+" · عدّل الكلام لو محتاج قبل ما تبعت";}
-function upd(){const q=$("q"),has=q.value.trim().length>0||!!IMG||PICKS.length>0||!!AUD;
+function mimeFor(t){t=String(t||"");if(t.indexOf("mp4")>=0||t.indexOf("aac")>=0||t.indexOf("m4a")>=0)return "audio/aac";if(t.indexOf("webm")>=0)return "audio/ogg";if(t.indexOf("ogg")>=0||t.indexOf("opus")>=0)return "audio/ogg";if(t.indexOf("wav")>=0)return "audio/wav";if(t.indexOf("mpeg")>=0||t.indexOf("mp3")>=0)return "audio/mp3";return "audio/aac";}
+function renderAud(msg){const a=$("aud");if(!a)return;if(!AUD){a.hidden=true;return;}a.hidden=false;
+  const d=fmtT(AUD.dur||MDUR);
+  $("audtxt").textContent=msg||(STTBUSY?"⏳ بفرّغ التسجيل...":"🎤 تسجيل "+d+" · عدّل الكلام لو محتاج قبل ما تبعت");}
+function drawLvl(){
+  const box=$("lvl");if(!box)return;
+  const take=LVL.slice(-12);let h="";
+  for(let i=0;i<take.length;i++){const v=take[i];h+='<i style="height:'+Math.max(3,Math.round(v*20))+'px"></i>';}
+  box.innerHTML=h;
+}
+function upd(){const q=$("q"),busy=STTBUSY||PREP,has=q.value.trim().length>0||!!IMG||PICKS.length>0||!!AUD;
   $("pill").classList.toggle("hasq",has);$("pill").classList.toggle("dim",DICT);
-  const b=$("send");b.classList.toggle("rec",DICT);
-  const m=DICT?"stop":(has?"send":"mic");
-  if(b.dataset.m!==m){b.dataset.m=m;b.innerHTML=m==="stop"?ICON_STOP:(m==="send"?ICON_SEND:ICON_MIC);b.setAttribute("aria-label",m==="stop"?"إيقاف التسجيل":(m==="send"?"إرسال":"ميك"));}
+  const b=$("send");b.classList.toggle("rec",DICT);b.classList.toggle("wait",busy&&!DICT);
+  const m=DICT?"stop":(busy?"wait":(has?"send":"mic"));
+  if(b.dataset.m!==m){b.dataset.m=m;b.innerHTML=m==="stop"?ICON_STOP:(m==="send"?ICON_SEND:(m==="wait"?ICON_WAIT:ICON_MIC));b.setAttribute("aria-label",m==="stop"?"إيقاف التسجيل":(m==="send"?"إرسال":(m==="wait"?"بفرّغ التسجيل":"ميك")));}
   $("hint").hidden=!DICT;
   q.style.height="auto";q.style.height=Math.min(q.scrollHeight,110)+"px";}
+/* بديل قديم: تحويل الكلام عند المتصفح — بيشتغل بس لو التسجيل نفسه مش مدعوم */
 function stopDict(){DICT=false;try{REC&&REC.stop();}catch(e){}REC=null;upd();}
 function startDict(){
-  if(!SR){upd();return;}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){add("التسجيل مش شغال على المتصفح ده. جرّب من كروم.","b err");return;}
   const q=$("q"),base=q.value.trim();let fin="";
   const r=new SR();r.lang="ar-EG";r.continuous=true;r.interimResults=true;
   r.onresult=e=>{let it="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t+" ";else it+=t;}
     q.value=(base?base+" ":"")+(fin+it).trim();upd();};
-  r.onerror=e=>{const c=e.error;const rec=(MREC&&MREC.state==="recording");
-    if(rec){if(!SRWARN){SRWARN=1;add("تحويل الكلام مش شغال على المتصفح ده، بس التسجيل الصوتي شغال عادي.","b");}stopDict();return;}
-    if(c==="not-allowed"||c==="service-not-allowed")add("الميك مقفول. اسمح له من إعدادات الموقع في كروم، وجرّب تاني.","b err");else if(c==="network")add("تحويل الكلام محتاج نت. الصوت نفسه بيتسجل عادي.","b err");else if(c==="audio-capture")add("مش لاقي ميك على التليفون.","b err");stopDict();};
+  r.onerror=e=>{const c=e.error;
+    if(c==="not-allowed"||c==="service-not-allowed")add("الميك مقفول. اسمح له من إعدادات الموقع في كروم، وجرّب تاني.","b err");else if(c==="audio-capture")add("مش لاقي ميك على التليفون.","b err");stopDict();};
   r.onend=()=>{if(DICT)stopDict();};
   try{r.start();REC=r;DICT=true;upd();}catch(e){REC=null;DICT=false;upd();}}
 async function startVoice(){
-  if(DICT)return;
-  if(AUD&&AUD.url){try{URL.revokeObjectURL(AUD.url);}catch(e){}}
-  AUD=null;renderAud();
+  if(DICT||STTBUSY||PREP)return;
+  AUD=null;AUDTXT="";renderAud();
+  if(!(navigator.mediaDevices&&window.MediaRecorder)){startDict();return;}
   try{
-    if(navigator.mediaDevices&&window.MediaRecorder){
-      MSTREAM=await navigator.mediaDevices.getUserMedia({audio:true});
-      let mt="";const cands=["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus"];
-      for(const c of cands){try{if(MediaRecorder.isTypeSupported(c)){mt=c;break;}}catch(e){}}
-      MREC=new MediaRecorder(MSTREAM,mt?{mimeType:mt}:undefined);
-      const chunks=[];
-      MREC.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
-      MREC.onstop=()=>{
-        try{
-          const blob=new Blob(chunks,{type:MREC.mimeType||mt||"audio/webm"});
-          if(blob.size){
-            let url="";try{url=URL.createObjectURL(blob);}catch(e){}
-            const rd=new FileReader();
-            rd.onload=()=>{AUD={data:String(rd.result).split(",")[1],mime:mimeFor(blob.type),dur:MDUR,bytes:blob.size,url:url};renderAud();upd();};
-            rd.readAsDataURL(blob);
-          }
-        }catch(e){}
-        try{MSTREAM&&MSTREAM.getTracks().forEach(t=>t.stop());}catch(e){}
-      };
-      MREC.start();
-    }
+    MSTREAM=await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(e){
+    if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError"))add("الميك مقفول. اسمح له من إعدادات الموقع في كروم، وجرّب تاني.","b err");
+    else if(e&&e.name==="NotFoundError")add("مش لاقي ميك على التليفون.","b err");
+    else add("مش قادر أفتح الميك. جرّب تاني.","b err");
+    return;
+  }
+  LVL=[];drawLvl();
+  let mt="";const cands=["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus"];
+  for(const c of cands){try{if(MediaRecorder.isTypeSupported(c)){mt=c;break;}}catch(e){}}
+  try{MREC=new MediaRecorder(MSTREAM,mt?{mimeType:mt}:undefined);}catch(e){MREC=new MediaRecorder(MSTREAM);}
+  const chunks=[];
+  MREC.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+  MREC.onstop=()=>{
+    const dur=MDUR;
+    try{
+      const blob=new Blob(chunks,{type:(MREC&&MREC.mimeType)||mt||"audio/mp4"});
+      if(blob.size){
+        PREP=1;upd();
+        let url="";try{url=URL.createObjectURL(blob);}catch(e){}
+        const rd=new FileReader();
+        rd.onload=()=>{
+          AUD={data:String(rd.result).split(",")[1]||"",mime:mimeFor(blob.type),dur:dur,bytes:blob.size,url:url,lv:LVL.slice()};
+          PREP=0;renderAud();upd();transcribe(AUD);
+        };
+        rd.onerror=()=>{PREP=0;upd();};
+        rd.readAsDataURL(blob);
+      }
+    }catch(e){PREP=0;upd();}
+    try{MSTREAM&&MSTREAM.getTracks().forEach(t=>t.stop());}catch(e){}
+    try{AC&&AC.close();}catch(e){}
+    AC=null;AN=null;try{cancelAnimationFrame(RAFL);}catch(e){}
+  };
+  try{MREC.start();}catch(e){add("التسجيل مش راضي يبدأ. جرّب تاني.","b err");return;}
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    const srcN=AC.createMediaStreamSource(MSTREAM);
+    AN=AC.createAnalyser();AN.fftSize=512;srcN.connect(AN);
+    const buf=new Uint8Array(AN.fftSize);
+    const tick=()=>{
+      if(!AN)return;
+      try{AN.getByteTimeDomainData(buf);}catch(e){return;}
+      let s=0;for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;s+=v*v;}
+      LVL.push(Math.min(1,Math.sqrt(s/buf.length)*3.2));
+      if(LVL.length>240)LVL.shift();
+      drawLvl();
+      RAFL=requestAnimationFrame(tick);
+    };
+    RAFL=requestAnimationFrame(tick);
   }catch(e){}
-  startDict();
   MDUR=0;if($("tmr"))$("tmr").textContent="0:00";
   clearInterval(MTIM);
   MTIM=setInterval(()=>{MDUR++;if($("tmr"))$("tmr").textContent=fmtT(MDUR);
     if(MDUR>=60){stopVoice();add("التسجيل وقف عند دقيقة. ابعت اللي اتسجل، أو سجّل تاني لو محتاج.","b");}},1000);
+  DICT=true;upd();
 }
 function stopVoice(){
   clearInterval(MTIM);MTIM=null;
+  DICT=false;
+  try{if(REC&&REC.stop)REC.stop();}catch(e){}REC=null;
   try{if(MREC&&MREC.state!=="inactive")MREC.stop();}catch(e){}
-  stopDict();
+  upd();
+}
+async function transcribe(a){
+  if(!PROXY_URL||!a||!a.data)return;
+  STTBUSY=1;renderAud();upd();
+  let txt="",msg="";
+  try{
+    const r=await fetch(PROXY_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"stt",audio:{mime:a.mime,data:a.data}})});
+    let j=null;try{j=await r.json();}catch(e){j=null;}
+    if(j&&j.ok&&typeof j.text==="string")txt=String(j.text).replace(/\s+/g," ").trim();
+    else if(j&&!j.ok)msg=(j.error||"مقدرتش أفرّغ التسجيل.");
+    else msg="مقدرتش أفرّغ التسجيل.";
+  }catch(e){msg="مفيش اتصال دلوقتي، فمقدرتش أفرّغ التسجيل.";}
+  STTBUSY=0;
+  if(AUD!==a){upd();return;}
+  if(txt){const q=$("q");q.value=(q.value.trim()?q.value.trim()+" ":"")+txt;AUDTXT=q.value;
+    renderAud("🎤 تسجيل "+fmtT(a.dur||MDUR)+" · الكلام اتفرّغ، عدّله لو محتاج");}
+  else{renderAud("🎤 تسجيل "+fmtT(a.dur||MDUR)+" · اكتب سؤالك لو التفريغ مش واضح");if(msg)add(msg+" تقدر تبعته زي ما هو وأنا أسمعه.","b err");}
+  upd();
 }
 $("send").onclick=async()=>{const m=$("send").dataset.m;
   if(m==="stop"){stopVoice();return;}
   if(m==="mic"){startVoice();return;}
+  if(m==="wait"){add("استنى لحظة، لسه بفرّغ التسجيل...","b");return;}
   await send();upd();};
 /* ===== الرد بالصوت ===== */
 let RMODE=localStorage.getItem("rmode")||"txt",SPKWARN=0;
