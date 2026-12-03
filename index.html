@@ -78,7 +78,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
 .m .cap{font-size:12.5px;line-height:1.6;opacity:.85;margin-top:8px;white-space:normal}
 .dbtns{display:flex;gap:6px;margin-top:10px}
 .dbtns button{flex:1;font:inherit;font-size:12px;padding:8px 3px;border-radius:10px;border:1px solid var(--chipb);background:var(--chip);color:var(--chipt)}
-#shotfile,#file{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0}
+#shotfile,#file,#fileany{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0}
 #camv{position:fixed;inset:0;background:#000;z-index:30;display:none;flex-direction:column}
 #camv.on{display:flex}
 #camv video{flex:1;width:100%;min-height:0;object-fit:cover;background:#000}
@@ -104,6 +104,27 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
 #pved{border:1px solid var(--chipb);border-radius:14px;height:28px;padding:0 10px;font:inherit;font-size:13px;background:var(--chip);color:var(--chipt)}
 #bigx{position:fixed;top:10px;left:10px;z-index:26;width:40px;height:40px;border-radius:20px;border:0;background:#1f2937;color:#fff;font-size:18px;display:none}
 #bigx.on{display:block}
+
+#bar{align-items:flex-end;gap:8px;padding:8px}
+#pill{flex:1;display:flex;align-items:flex-end;gap:4px;background:var(--card);border:1px solid var(--chipb);border-radius:24px;padding:4px 12px;min-width:0}
+#pill #q{flex:1;border:0;background:none;padding:8px 2px;border-radius:0;outline:0;min-width:0;max-height:110px;line-height:1.5}
+.ib{flex:none;width:36px;height:40px;border:0;background:none;color:var(--chipt);display:flex;align-items:center;justify-content:center;padding:0;opacity:.85}
+#pill.dim .ib,#pill.dim.hasq .ib{opacity:.3;pointer-events:none}
+#pill.hasq #shot{display:none}
+#send{flex:none;width:48px;height:48px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0;border:0;background:var(--acc);color:var(--onacc)}
+#send.rec{background:#e11d48;color:#fff;animation:halo 1.2s infinite}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(225,29,72,.55)}100%{box-shadow:0 0 0 14px rgba(225,29,72,0)}}
+#hint{display:flex;align-items:center;gap:8px;padding:4px 14px;background:var(--bar);font-size:13px;color:#fb7185}
+#hint[hidden]{display:none}
+#hint i{width:9px;height:9px;border-radius:50%;background:#fb7185;display:inline-block}
+#sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;display:flex;align-items:flex-end}
+#sheetbg[hidden]{display:none}
+#sheet{width:100%;background:var(--card);color:var(--txt);border-radius:22px 22px 0 0;padding:12px 14px 22px;box-shadow:0 -8px 30px rgba(0,0,0,.4)}
+#sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--cardb);margin:0 auto 16px}
+#sheet .opts{display:flex}
+#sheet .opts button{flex:1;border:0;background:none;color:var(--txt);font:inherit;font-size:14px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:8px}
+#sheet .opts b{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}
+#sheet .sn{margin:14px 0 0;text-align:center;font-size:12px;opacity:.65}
 </style>
 </head>
 <body>
@@ -117,7 +138,7 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
   <p>الفرقة الرابعة، قسم إدارة الأعمال، جامعة كفر الشيخ</p>
   <p class="sm">ذكاء اصطناعي مفتوح، ومعاه وضع المذاكرة للفرقة الرابعة</p>
   <p class="sm" id="whoami"></p><button id="chgname">تغيير الاسم</button>
-  <div id="ver">الإصدار 1.4</div></div></div>
+  <div id="ver">الإصدار 1.5</div></div></div>
 <div id="chips"></div>
 <div id="keybox">
   الصق مفتاح Gemini هنا. بيتحفظ على موبايلك بس ومش بيترفع على GitHub.
@@ -135,12 +156,19 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:non
 </div>
 <div id="pv"><img id="pvi" alt=""><button id="pved">✏️ تعديل</button><button id="pvx" aria-label="إزالة الصورة">✕</button></div>
 <div id="ed"><button data-e="rot">⟳ تدوير</button><button data-e="br">☀️ أفتح</button><button data-e="dk">🌑 أغمق</button><button data-e="ct">◐ تباين</button><button data-e="bw">⚫ أبيض وأسود</button><button data-e="doc">📄 مستند</button><button data-e="rst">↩️ رجوع</button><button data-e="sv">⬇️ حفظ</button></div>
+<div id="hint" hidden><i></i><span>بسمعك... دوس ■ لما تخلص</span></div>
 <div id="bar">
-  <button id="shot" aria-label="تصوير بالكاميرا">📸</button><input id="shotfile" type="file" accept="image/*" capture="environment">
-  <button id="cam" aria-label="صورة من المعرض">🖼️</button><input id="file" type="file" accept="image/*">
-  <textarea id="q" rows="1" placeholder="اسألني أي حاجة..."></textarea>
-  <button id="send">إرسال</button>
+  <button id="send" class="mic" aria-label="ميك"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <div id="pill"><textarea id="q" rows="1" placeholder="اسألني أي حاجة..."></textarea>
+    <button id="clip" class="ib" aria-label="رفع ملف"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(-45deg)"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l9-9a3.3 3.3 0 0 1 4.7 4.7l-9 9a1.7 1.7 0 0 1-2.4-2.4l8-8"/></svg></button>
+    <button id="shot" class="ib" aria-label="كاميرا أو معرض أو ملفات"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
+  <input id="shotfile" type="file" accept="image/*" capture="environment"><input id="file" type="file" accept="image/*"><input id="fileany" type="file" accept="*/*">
 </div>
+<div id="sheetbg" hidden><div id="sheet"><div class="grab"></div><div class="opts">
+  <button id="o-cam"><b style="background:#ec4899"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></b>الكاميرا</button>
+  <button id="o-gal"><b style="background:#8b5cf6"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></b>المعرض</button>
+  <button id="o-fil"><b style="background:#6366f1"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></b>ملفات</button></div>
+  <p class="sn">الصور بس دلوقتي</p></div></div>
 <div id="welcome" hidden><div id="wcard">
   <h2>أهلاً بيك 👋</h2>
   <p>اكتب اسمك عشان أناديك بيه.</p>
@@ -203,14 +231,20 @@ async function shrink(f){
   return {data:toB64(c),url:c.toDataURL("image/jpeg",0.5)};
 }
 function clearImg(){IMG=null;ED=null;$("ed").style.display="none";$("pv").style.display="none";$("file").value="";$("shotfile").value="";}
-$("shot").onclick=openCam;
-$("cam").onclick=()=>$("file").click();
+const sheet=$("sheetbg");
+$("shot").onclick=()=>{sheet.hidden=false;};
+sheet.onclick=e=>{if(e.target===sheet)sheet.hidden=true;};
+$("o-cam").onclick=()=>{sheet.hidden=true;openCam();};
+$("o-gal").onclick=()=>{sheet.hidden=true;$("file").click();};
+$("o-fil").onclick=$("clip").onclick=()=>{sheet.hidden=true;$("fileany").click();};
 $("pvx").onclick=clearImg;
 async function pickImg(f){if(!f)return;
+  if(!/^image\//.test(f.type||"")){add("دلوقتي بقبل صور بس. الـPDF والملفات التانية لسه مش شغالة.","b err");$("file").value="";$("fileany").value="";return;}
   try{const r=await shrink(f);if(r.data.length>1800000){add("الصورة كبيرة قوي. صورها تاني من قرب أكتر.","b err");clearImg();return;}
   IMG=r;ED=null;$("ed").style.display="none";$("pvi").src=r.url;$("pv").style.display="flex";}
   catch(e){add("مقدرتش أفتح الصورة دي. جرّب صورة تانية.","b err");clearImg();}}
 $("file").onchange=()=>pickImg($("file").files[0]);
+$("fileany").onchange=()=>pickImg($("fileany").files[0]);
 $("shotfile").onchange=()=>pickImg($("shotfile").files[0]);
 function add(txt,cls,img){const d=document.createElement("div");d.className="m "+cls;if(img){const i=document.createElement("img");i.src=img;d.appendChild(i);}d.appendChild(document.createTextNode(txt));$("chat").appendChild(d);$("chat").scrollTop=1e9;return d;}
 function key(){return localStorage.getItem("gk")||"";}
@@ -550,7 +584,31 @@ async function send(){
   }catch(e){history.pop();w.className="m b err";w.textContent=PROXY_URL?"مفيش اتصال دلوقتي. جرّب تاني بعد شوية.":"مفيش اتصال بالنت أو حصل خطأ: "+e.message;}
   $("send").disabled=false;
 }
-$("send").onclick=send;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let REC=null,DICT=false;
+const ICON_MIC=$("send").innerHTML,ICON_STOP='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',ICON_SEND='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 20.2 21.5 12 2.5 3.8v6.4l11 1.8-11 1.8z"/></svg>';
+function upd(){const q=$("q"),has=q.value.trim().length>0||!!IMG;
+  $("pill").classList.toggle("hasq",has);$("pill").classList.toggle("dim",DICT);
+  const b=$("send");b.classList.toggle("rec",DICT);
+  const m=DICT?"stop":(has?"send":"mic");
+  if(b.dataset.m!==m){b.dataset.m=m;b.innerHTML=m==="stop"?ICON_STOP:(m==="send"?ICON_SEND:ICON_MIC);b.setAttribute("aria-label",m==="stop"?"إيقاف":(m==="send"?"إرسال":"ميك"));}
+  $("hint").hidden=!DICT;
+  q.style.height="auto";q.style.height=Math.min(q.scrollHeight,110)+"px";}
+function stopDict(){DICT=false;try{REC&&REC.stop();}catch(e){}REC=null;upd();}
+function startDict(){
+  if(!SR){add("الميك مش شغال على المتصفح ده. افتح البوت من كروم، أو اكتب سؤالك.","b err");return;}
+  const q=$("q"),base=q.value.trim();let fin="";
+  const r=new SR();r.lang="ar-EG";r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{let it="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t+" ";else it+=t;}
+    q.value=(base?base+" ":"")+(fin+it).trim();upd();};
+  r.onerror=e=>{const c=e.error;if(c==="not-allowed"||c==="service-not-allowed")add("الميك مقفول. اسمح له من إعدادات الموقع في كروم، وجرّب تاني.","b err");else if(c==="network")add("الكلام محتاج نت. اتأكد من الاتصال وجرّب تاني.","b err");else if(c==="audio-capture")add("مش لاقي ميك على التليفون.","b err");stopDict();};
+  r.onend=()=>{if(DICT)stopDict();};
+  try{r.start();REC=r;DICT=true;upd();}catch(e){add("الميك مش راضي يشتغل. جرّب تاني.","b err");REC=null;DICT=false;upd();}}
+$("send").onclick=async()=>{const m=$("send").dataset.m;
+  if(m==="stop"){stopDict();return;}
+  if(m==="mic"){startDict();return;}
+  await send();upd();};
+$("q").addEventListener("input",upd);setInterval(upd,400);upd();
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&window.innerWidth>700){e.preventDefault();send();}});
 function greet(){add("أهلاً"+(NAME?" يا "+NAME:"")+" 👋\nأنا ذكاء اصطناعي مفتوح، اسألني في أي حاجة. ولو عايز تذاكر مادة معينة اختارها من فوق وأنا هلتزم بيها. تقدر تصوّرلي مسألة بالكاميرا 📸 أو تجيبها من المعرض 🖼️.\nولو قلتلي «ارسملي عجلة ديمنج» أو «مخطط السمكة» هرسمهالك وأبعتهالك صورة.","b");}
 function addSwitch(w,name){
